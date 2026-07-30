@@ -1,0 +1,3825 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C &amp; F Cutter — Cutting Optimizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --paper: #f2ede2;
+      --paper-2: #ece6d8;
+      --ink: #191510;
+      --ink-soft: #6a6256;
+      --ink-faint: #9a9183;
+      --line: #d6cdbb;
+      --line-strong: #bcb09a;
+      --accent: #2563eb;
+      --accent-deep: #1d4ed8;
+      --teal: #1d6f6b;
+      --card: #fbf8f1;
+      --shadow: 0 1px 0 rgba(0, 0, 0, .04), 0 12px 30px -18px rgba(60, 45, 20, .5);
+      --r: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    html,
+    body {
+      height: 100%
+    }
+
+    body {
+      font-family: "IBM Plex Sans", sans-serif;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(rgba(120, 100, 60, .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(120, 100, 60, .045) 1px, transparent 1px),
+        linear-gradient(rgba(120, 100, 60, .025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(120, 100, 60, .025) 1px, transparent 1px);
+      background-size: 96px 96px, 96px 96px, 16px 16px, 16px 16px;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.45;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", monospace
+    }
+
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 24px 80px
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      padding: 30px 0 18px;
+      border-bottom: 2px solid var(--ink);
+      margin-bottom: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 16px
+    }
+
+    .logo {
+      width: 50px;
+      height: 50px;
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      position: relative;
+      flex: 0 0 auto;
+      background: var(--accent);
+      overflow: hidden;
+    }
+
+    .logo::before,
+    .logo::after {
+      content: "";
+      position: absolute;
+      background: var(--ink);
+    }
+
+    .logo::before {
+      left: 0;
+      right: 0;
+      height: 2px;
+      top: 32%;
+    }
+
+    .logo::after {
+      left: 0;
+      right: 0;
+      height: 2px;
+      top: 64%;
+    }
+
+    .logo span {
+      position: absolute;
+      left: 30%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(25, 21, 16, .45)
+    }
+
+    h1 {
+      font-family: "Archivo", sans-serif;
+      font-weight: 900;
+      font-size: 30px;
+      letter-spacing: -.02em;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .tagline {
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      letter-spacing: .04em;
+      margin-top: 5px
+    }
+
+    .tagline b {
+      color: var(--accent-deep);
+      font-weight: 700
+    }
+
+    .header-meta {
+      font-size: 11.5px;
+      color: var(--ink-faint);
+      text-align: right;
+      letter-spacing: .06em;
+      text-transform: uppercase
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0;
+      margin: 26px 0 22px
+    }
+
+    .tab {
+      appearance: none;
+      border: 2px solid var(--ink);
+      background: var(--card);
+      font-family: "Archivo", sans-serif;
+      font-weight: 800;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      color: var(--ink);
+      padding: 12px 22px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: .12s;
+    }
+
+    .tab:first-child {
+      border-radius: 10px 0 0 10px;
+      border-right-width: 1px
+    }
+
+    .tab:last-child {
+      border-radius: 0 10px 10px 0;
+      border-left-width: 1px
+    }
+
+    .tab .ic {
+      width: 18px;
+      height: 18px;
+      display: block
+    }
+
+    .tab[aria-selected="true"] {
+      background: var(--ink);
+      color: var(--paper)
+    }
+
+    .tab[aria-selected="true"] .ic {
+      filter: invert(1)
+    }
+
+    .tab:not([aria-selected="true"]):hover {
+      background: var(--paper-2)
+    }
+
+    /* Layout */
+    .grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      align-items: start
+    }
+
+    @media(max-width:920px) {
+      .grid {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1.5px solid var(--line-strong);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+    }
+
+    .card-h {
+      padding: 14px 18px;
+      border-bottom: 1.5px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-h h2 {
+      font-family: "Archivo", sans-serif;
+      font-weight: 800;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--ink);
+    }
+
+    .card-h .num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--ink-faint)
+    }
+
+    .card-b {
+      padding: 18px
+    }
+
+    /* Fields */
+    .field {
+      margin-bottom: 15px
+    }
+
+    .field:last-child {
+      margin-bottom: 0
+    }
+
+    label.lab {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--ink-soft);
+      font-weight: 600;
+      margin-bottom: 6px
+    }
+
+    .row2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px
+    }
+
+    .row3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px
+    }
+
+    input[type=number],
+    input[type=text],
+    select {
+      width: 100%;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      padding: 9px 11px;
+      border: 1.5px solid var(--line-strong);
+      border-radius: 8px;
+      background: var(--paper);
+      color: var(--ink);
+      transition: .12s;
+    }
+
+    input[type=text] {
+      font-family: "IBM Plex Sans", sans-serif
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .13)
+    }
+
+    input:disabled,
+    input[readonly] {
+      background: var(--paper-2);
+      color: var(--ink-soft);
+      cursor: not-allowed;
+      border-style: dashed
+    }
+
+    input[readonly] {
+      color: var(--accent-deep);
+      font-weight: 700
+    }
+
+    .with-unit {
+      position: relative
+    }
+
+    .with-unit .u {
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: var(--ink-faint);
+      pointer-events: none;
+      font-family: "JetBrains Mono", monospace
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none
+    }
+
+    .switch {
+      width: 42px;
+      height: 24px;
+      border-radius: 20px;
+      background: var(--line-strong);
+      position: relative;
+      transition: .16s;
+      flex: 0 0 auto
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      top: 3px;
+      left: 3px;
+      transition: .16s;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .3)
+    }
+
+    input:checked+.switch {
+      background: var(--teal)
+    }
+
+    input:checked+.switch::after {
+      left: 21px
+    }
+
+    .toggle .tlab {
+      font-size: 13px;
+      font-weight: 500
+    }
+
+    .toggle .thint {
+      font-size: 11px;
+      color: var(--ink-faint)
+    }
+
+    .toggle input {
+      display: none
+    }
+
+    /* Parts table */
+    .parts {
+      margin-top: 6px
+    }
+
+    .parts-head,
+    .part-row {
+      display: grid;
+      gap: 8px;
+      align-items: center
+    }
+
+    .lin .parts-head,
+    .lin .part-row {
+      grid-template-columns: 1fr 64px 30px
+    }
+
+    .pan .parts-head,
+    .pan .part-row {
+      grid-template-columns: 1fr 1fr 1fr 56px 30px
+    }
+
+    .parts-head {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--ink-faint);
+      font-weight: 600;
+      padding: 0 2px 8px;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .part-row {
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--line)
+    }
+
+    .part-row input {
+      padding: 7px 9px;
+      font-size: 13px
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex: 0 0 auto;
+      display: inline-block;
+      margin-right: 7px;
+      vertical-align: -1px;
+      border: 1px solid rgba(0, 0, 0, .15)
+    }
+
+    .lab-cell {
+      display: flex;
+      align-items: center
+    }
+
+    .lab-cell input {
+      border: none;
+      background: transparent;
+      padding-left: 0
+    }
+
+    .lab-cell input:focus {
+      box-shadow: none
+    }
+
+    .del {
+      appearance: none;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: var(--ink-faint);
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      font-size: 16px;
+      line-height: 1;
+      transition: .12s
+    }
+
+    .del:hover {
+      background: #d8e3fb;
+      color: var(--accent-deep)
+    }
+
+    .btn {
+      appearance: none;
+      cursor: pointer;
+      font-family: "Archivo", sans-serif;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      font-size: 12.5px;
+      border-radius: 9px;
+      padding: 11px 16px;
+      border: 1.5px solid var(--ink);
+      transition: .12s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      background: var(--paper);
+      color: var(--ink)
+    }
+
+    .btn-ghost:hover {
+      background: var(--paper-2)
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent-deep);
+      width: 100%;
+      font-size: 14px;
+      padding: 13px
+    }
+
+    .btn-accent:hover {
+      background: var(--accent-deep)
+    }
+
+    .add-row {
+      width: 100%;
+      margin-top: 0;
+      border-style: dashed;
+      border-color: var(--line-strong);
+      color: var(--ink-soft)
+    }
+
+    .add-row:hover {
+      border-color: var(--accent);
+      color: var(--accent-deep)
+    }
+
+    /* Accent "Build cut list" button also carries .add-row — keep its text white
+       (compound selector beats .add-row's muted colour regardless of order). */
+    .add-row.btn-accent,
+    .add-row.btn-accent:hover {
+      color: #fff;
+      border-style: solid;
+      border-color: var(--accent-deep)
+    }
+
+    .import-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px
+    }
+
+    .import-hint {
+      font-size: 11px;
+      color: var(--ink-faint);
+      margin-top: 10px;
+      line-height: 1.5
+    }
+
+    .import-hint b {
+      color: var(--ink-soft);
+      font-weight: 600;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px
+    }
+
+    .import-hint a {
+      color: var(--accent-deep);
+      font-weight: 600;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(29, 78, 216, .35)
+    }
+
+    .import-hint a:hover {
+      border-bottom-color: var(--accent-deep)
+    }
+
+    .import-msg {
+      font-size: 12px;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      display: none;
+      line-height: 1.4
+    }
+
+    .import-msg.show {
+      display: block
+    }
+
+    .import-msg.ok {
+      background: #e7f1ea;
+      border: 1.5px solid var(--teal);
+      color: #155
+    }
+
+    .import-msg.err {
+      background: #e6eefb;
+      border: 1.5px solid var(--accent);
+      color: var(--accent-deep)
+    }
+
+    /* Results */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 22px
+    }
+
+    @media(max-width:600px) {
+      .stats {
+        grid-template-columns: 1fr 1fr
+      }
+    }
+
+    .stat {
+      background: var(--card);
+      border: 1.5px solid var(--line-strong);
+      border-radius: 12px;
+      padding: 15px 16px;
+      position: relative;
+      overflow: hidden
+    }
+
+    .stat::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--accent)
+    }
+
+    .stat.tealbar::before {
+      background: var(--teal)
+    }
+
+    .stat .k {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--ink-soft);
+      font-weight: 600
+    }
+
+    .stat .v {
+      font-family: "Archivo", sans-serif;
+      font-weight: 900;
+      font-size: 27px;
+      letter-spacing: -.02em;
+      margin-top: 3px;
+      line-height: 1
+    }
+
+    .stat .v small {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-soft)
+    }
+
+    .eff-wrap {
+      margin-bottom: 22px
+    }
+
+    .eff-track {
+      height: 14px;
+      border-radius: 8px;
+      background: var(--paper-2);
+      border: 1.5px solid var(--line-strong);
+      overflow: hidden;
+      position: relative
+    }
+
+    .eff-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-deep));
+      transition: width .5s cubic-bezier(.2, .8, .2, 1)
+    }
+
+    .eff-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-soft);
+      margin-top: 6px
+    }
+
+    .eff-labels b {
+      font-family: "JetBrains Mono", monospace;
+      color: var(--ink)
+    }
+
+    .layouts {
+      display: flex;
+      flex-direction: column;
+      gap: 18px
+    }
+
+    .sheet-card {
+      background: var(--card);
+      border: 1.5px solid var(--line-strong);
+      border-radius: 12px;
+      overflow: hidden
+    }
+
+    .sheet-card.editing {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .15)
+    }
+
+    .editbar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+      flex-wrap: wrap
+    }
+
+    .editbar .edithint {
+      font-size: 12.5px;
+      color: var(--ink-soft)
+    }
+
+    .movebar {
+      background: var(--ink);
+      color: var(--paper);
+      border-radius: 11px;
+      padding: 13px 16px;
+      margin-bottom: 18px;
+      position: sticky;
+      top: 8px;
+      z-index: 5;
+      box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .5)
+    }
+
+    .movebar .mb-info {
+      font-size: 13px;
+      margin-bottom: 10px
+    }
+
+    .movebar .mb-info b {
+      color: #8fbcff
+    }
+
+    .movebar .mb-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    .movebar .movebtn {
+      background: var(--paper);
+      border-color: var(--paper);
+      padding: 8px 12px;
+      font-size: 12px
+    }
+
+    .movebar .movebtn:hover {
+      background: #fff
+    }
+
+    .movebar .movebtn .dimnote {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 400;
+      color: var(--ink-soft);
+      margin-left: 5px;
+      font-size: 10.5px
+    }
+
+    .movebar .nofit {
+      font-size: 12.5px;
+      color: #8fbcff;
+      align-self: center
+    }
+
+    .drag-ghost {
+      position: fixed;
+      transform: translate(-50%, -160%);
+      pointer-events: none;
+      z-index: 1000;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      white-space: nowrap;
+      box-shadow: 0 12px 26px -8px rgba(0, 0, 0, .55);
+      border: 1.5px solid rgba(0, 0, 0, .25)
+    }
+
+    .drag-ghost b {
+      font-weight: 800;
+      margin-right: 4px
+    }
+
+    body.dragging {
+      cursor: grabbing
+    }
+
+    .layouts.editing-mode svg {
+      touch-action: none
+    }
+
+    .layouts.editing-mode [data-piece]:active {
+      cursor: grabbing
+    }
+
+    .sheet-card.drop-ok {
+      outline: 3px solid var(--teal);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 6px rgba(29, 111, 107, .18)
+    }
+
+    .sheet-card.drop-no {
+      outline: 3px solid #c0392b;
+      outline-offset: 2px;
+      opacity: .7
+    }
+
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 15px;
+      border-bottom: 1.5px solid var(--line);
+      flex-wrap: wrap
+    }
+
+    .sheet-head .t {
+      font-family: "Archivo", sans-serif;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 9px
+    }
+
+    .sheet-head .badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      background: var(--ink);
+      color: var(--paper);
+      padding: 2px 7px;
+      border-radius: 5px
+    }
+
+    .sheet-head .rep {
+      font-family: "Archivo", sans-serif;
+      font-weight: 900;
+      font-size: 14px;
+      color: var(--accent-deep);
+      letter-spacing: .02em
+    }
+
+    .sheet-head .meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11.5px;
+      color: var(--ink-soft);
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap
+    }
+
+    .sheet-head .meta b {
+      color: var(--ink)
+    }
+
+    .sheet-body {
+      padding: 15px
+    }
+
+    .sheet-body svg {
+      display: block;
+      width: 100%;
+      height: auto
+    }
+
+    /* linear bar */
+    .barwrap {
+      padding: 14px 15px
+    }
+
+    .bar-row {
+      margin-bottom: 16px
+    }
+
+    .bar-row:last-child {
+      margin-bottom: 0
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 7px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11.5px
+    }
+
+    .bar-meta .bid {
+      font-family: "Archivo", sans-serif;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      font-size: 12px
+    }
+
+    .bar-meta .bw {
+      color: var(--ink-soft)
+    }
+
+    .bar-meta .bw b {
+      color: var(--accent-deep)
+    }
+
+    .empty {
+      padding: 50px 24px;
+      text-align: center;
+      color: var(--ink-faint)
+    }
+
+    .empty .big {
+      font-family: "Archivo", sans-serif;
+      font-weight: 900;
+      font-size: 18px;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      margin-bottom: 6px
+    }
+
+    .warn {
+      background: #e6eefb;
+      border: 1.5px solid var(--accent);
+      color: var(--accent-deep);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      display: flex;
+      gap: 9px;
+      align-items: flex-start
+    }
+
+    .warn b {
+      font-weight: 700
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-bottom: 18px;
+      flex-wrap: wrap
+    }
+
+    .cutlist {
+      margin-top: 22px
+    }
+
+    .cutlist table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px
+    }
+
+    .cutlist th {
+      text-align: left;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--ink-faint);
+      font-weight: 600;
+      padding: 8px 10px;
+      border-bottom: 1.5px solid var(--line-strong)
+    }
+
+    .cutlist td {
+      padding: 8px 10px;
+      border-bottom: 1px dashed var(--line);
+      font-family: "JetBrains Mono", monospace
+    }
+
+    .cutlist td.name {
+      font-family: "IBM Plex Sans", sans-serif
+    }
+
+    .cutlist td.profile-cell {
+      width: 64px;
+      text-align: center;
+      padding: 4px 8px
+    }
+
+    .profile-img {
+      height: 38px;
+      max-width: 56px;
+      object-fit: contain;
+      vertical-align: middle
+    }
+
+    .cutlist tr:hover {
+      background: var(--paper)
+    }
+
+    .tpill {
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      background: #dde7fb;
+      color: var(--accent-deep);
+      border: 1px solid rgba(29, 78, 216, .3);
+      border-radius: 5px;
+      padding: 1px 6px;
+      margin-left: 6px;
+      vertical-align: 1px;
+      white-space: nowrap
+    }
+
+    .stocklist {
+      margin-top: 4px
+    }
+
+    .stock-head,
+    .stock-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 58px 28px;
+      gap: 7px;
+      align-items: center
+    }
+
+    .stock-head {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--ink-faint);
+      font-weight: 600;
+      padding: 0 2px 7px;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .stock-row {
+      padding: 7px 0;
+      border-bottom: 1px dashed var(--line)
+    }
+
+    .stock-row input {
+      padding: 7px 9px;
+      font-size: 13px
+    }
+
+    .stock-row .with-unit .u {
+      font-size: 10px
+    }
+
+    .stock-empty {
+      font-size: 12px;
+      color: var(--ink-faint);
+      padding: 10px 2px;
+      font-style: italic
+    }
+
+    tr.incomplete {
+      background: rgba(37, 99, 235, .05)
+    }
+
+    tr.incomplete .needsize {
+      color: var(--accent-deep);
+      font-style: italic;
+      font-size: 12px
+    }
+
+    .clad-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px
+    }
+
+    .clad-table {
+      border-collapse: collapse;
+      width: 100%;
+      min-width: 1020px;
+      font-size: 12px
+    }
+
+    .clad-table th {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      color: var(--ink);
+      font-weight: 800;
+      text-align: left;
+      padding: 9px 6px;
+      border-bottom: 2px solid var(--ink);
+      white-space: nowrap;
+      background: var(--card)
+    }
+
+    .clad-table td {
+      padding: 4px 5px;
+      border-bottom: 1px dashed var(--line);
+      vertical-align: middle
+    }
+
+    .clad-table tr:last-child td {
+      border-bottom: none
+    }
+
+    .clad-table input,
+    .clad-table select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 7px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--paper);
+      font-size: 12px;
+      font-family: inherit;
+      color: var(--ink)
+    }
+
+    .clad-table input:focus,
+    .clad-table select:focus {
+      outline: none;
+      border-color: var(--accent)
+    }
+
+    .clad-table .rownum {
+      color: var(--ink-faint);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      text-align: center;
+      width: 26px
+    }
+
+    .clad-table .delcell {
+      width: 30px;
+      text-align: center
+    }
+
+    .clad-note {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-top: 12px;
+      line-height: 1.5
+    }
+
+    #cladView {
+      max-width: none;
+      margin: 0
+    }
+
+    #factorView {
+      max-width: 1180px;
+      margin: 0 auto
+    }
+
+    .clad-color-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px
+    }
+
+    .clad-color-row label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--ink);
+      white-space: nowrap
+    }
+
+    .clad-color-row input {
+      flex: 1;
+      max-width: 420px;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--paper);
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      color: var(--ink);
+      text-transform: uppercase
+    }
+
+    .clad-table input,
+    .clad-table select {
+      font-size: 12px;
+      padding: 6px 6px
+    }
+
+    .clad-table select {
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%238a8275' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>");
+      background-repeat: no-repeat;
+      background-position: right 6px center;
+      background-size: 9px;
+      padding-right: 20px
+    }
+
+    .clad-table select.has-val {
+      background-image: none;
+      padding-right: 6px
+    }
+
+    .clad-table input[type=number]::-webkit-outer-spin-button,
+    .clad-table input[type=number]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0
+    }
+
+    .clad-table input[type=number] {
+      -moz-appearance: textfield;
+      appearance: textfield
+    }
+
+    #cladTable {
+      width: 100%;
+      min-width: 0;
+      table-layout: fixed
+    }
+
+    #cladTable th,
+    #cladTable td {
+      min-width: 0;
+      overflow: hidden
+    }
+
+    #cladTable th:nth-child(1) {
+      width: 2.2%
+    }
+
+    /* # */
+    #cladTable th:nth-child(2) {
+      width: 13%
+    }
+
+    /* product name */
+    #cladTable th:nth-child(3) {
+      width: 8%
+    }
+
+    /* client code */
+    #cladTable th:nth-child(4) {
+      width: 5.5%
+    }
+
+    /* pan */
+    #cladTable th:nth-child(5) {
+      width: 5.5%
+    }
+
+    /* express */
+    #cladTable th:nth-child(6) {
+      width: 5.5%
+    }
+
+    /* cover */
+    #cladTable th:nth-child(7) {
+      width: 4%
+    }
+
+    /* qty */
+    #cladTable th:nth-child(8) {
+      width: 6%
+    }
+
+    /* length */
+    #cladTable th:nth-child(9) {
+      width: 9%
+    }
+
+    /* type */
+    #cladTable th:nth-child(10) {
+      width: 7%
+    }
+
+    /* top */
+    #cladTable th:nth-child(11) {
+      width: 7%
+    }
+
+    /* bottom */
+    #cladTable th:nth-child(12) {
+      width: 8%
+    }
+
+    /* corner */
+    #cladTable th:nth-child(13) {
+      width: 4.5%
+    }
+
+    /* lay */
+    #cladTable th:nth-child(14) {
+      width: 6%
+    }
+
+    /* width */
+    #cladTable th:nth-child(15) {
+      width: 6.5%
+    }
+
+    /* tlength */
+    #cladTable th:nth-child(16) {
+      width: 2.3%
+    }
+
+    /* delete */
+    .factor-table {
+      min-width: 900px
+    }
+
+    .factor-table input {
+      min-width: 74px
+    }
+
+    .factor-table th input,
+    .factor-table td:first-child input {
+      background: var(--card)
+    }
+
+    footer {
+      margin-top: 40px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      font-size: 11.5px;
+      color: var(--ink-faint);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px
+    }
+
+    @media print {
+      @page {
+        margin: 14mm 12mm;
+      }
+
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      html,
+      body {
+        background: #fff !important;
+      }
+
+      /* hide everything that isn't the plan */
+      .controls,
+      .tabs,
+      .toolbar,
+      .add-row,
+      .del,
+      header .header-meta,
+      .editbar,
+      .movebar,
+      .drag-ghost,
+      .cutlist-bottom {
+        display: none !important;
+      }
+
+      .grid {
+        grid-template-columns: 1fr !important;
+        gap: 0 !important;
+      }
+
+      .wrap {
+        max-width: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      header {
+        margin-bottom: 10px !important;
+      }
+
+      footer {
+        display: none !important;
+      }
+
+      /* keep each visual layout card whole on one page */
+      .sheet-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin: 0 0 12px !important;
+        box-shadow: none !important;
+      }
+
+      .sheet-head {
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+
+      .sheet-body {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .sheet-body svg {
+        max-width: 100% !important;
+        height: auto !important;
+      }
+
+      .layouts {
+        display: block !important;
+      }
+
+      /* keep stats, warning and efficiency bar from splitting */
+      .stats,
+      .stat,
+      .warn,
+      .eff-wrap {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      /* tables (Required Stocks, Cut List): allow page flow but never split a row,
+       and repeat the column header on each page */
+      .cutlist .card,
+      .card {
+        break-inside: auto;
+        box-shadow: none !important;
+      }
+
+      table {
+        break-inside: auto;
+      }
+
+      thead {
+        display: table-header-group;
+      }
+
+      tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      h2,
+      .card-h {
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo"><span></span></div>
+        <div>
+          <h1>C &amp; F Cutter</h1>
+          <div class="tagline">Cutting&nbsp;optimizer · <b>minimize waste</b>, maximize yield</div>
+        </div>
+      </div>
+      <div class="header-meta">
+        Coil &amp; panel nesting<br>Guillotine-compatible
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" id="tab-clad" role="tab" aria-selected="true" onclick="switchView('clad')">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 5h18M3 10h18M3 15h18M5 4v16M12 4v16M19 4v16" />
+        </svg>
+        Clad Order Form
+      </button>
+      <button class="tab" id="tab-opt" role="tab" aria-selected="false" onclick="switchView('opt')">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="16" rx="1" />
+          <path d="M3 11h11M14 4v16" />
+        </svg>
+        Optimizer
+      </button>
+      <button class="tab" id="tab-factor" role="tab" aria-selected="false" onclick="switchView('factor')">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="1" />
+          <path d="M3 9h18M9 3v18" />
+        </svg>
+        Factor Table
+      </button>
+    </div>
+
+    <div id="optView">
+      <div class="grid">
+        <!-- ============ CONTROLS ============ -->
+        <div class="controls">
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-h">
+              <h2 id="stockTitle">Sheet Material</h2><span class="num">01</span>
+            </div>
+            <div class="card-b">
+              <!-- PANEL (coil) stock -->
+              <div id="panelStock">
+                <div class="field">
+                  <label class="lab">Stock sheets <span
+                      style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-faint)">— edit length,
+                      width &amp; qty (blank = ∞)</span></label>
+                  <div id="stockList" class="stocklist"></div>
+                  <div class="import-row">
+                    <button class="btn add-row" onclick="addStock()">+ Add stock</button>
+                    <button class="btn add-row" onclick="suggestStocks()"
+                      title="Fill with the optimal cut-to-length sizes for the current pieces">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        style="margin-right:-2px">
+                        <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16" />
+                      </svg>
+                      Suggest
+                    </button>
+                  </div>
+                </div>
+                <div class="field" style="margin-top:14px">
+                  <label class="toggle">
+                    <input type="checkbox" id="allowRotate" onchange="optimize()">
+                    <span class="switch"></span>
+                    <span><span class="tlab">Allow rotation</span> &nbsp;<span class="thint">ignore grain
+                        direction</span></span>
+                  </label>
+                </div>
+                <div class="field" style="margin-top:14px">
+                  <label class="lab">Taper allowance <span
+                      style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-faint)">— added to
+                      width when IsTapered = True</span></label>
+                  <div class="with-unit" style="max-width:170px"><input type="number" id="taperAllow" value="10" min="0"
+                      step="0.5"><span class="u uu">mm</span></div>
+                </div>
+                <div class="field" style="margin-top:14px">
+                  <label class="lab">Label size <span
+                      style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-faint)">— text inside
+                      each panel</span></label>
+                  <select id="labelSize" onchange="optimize()">
+                    <option value="1">Normal</option>
+                    <option value="1.35">Large</option>
+                    <option value="1.8">Extra large</option>
+                    <option value="2.4">Huge</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field row2" style="margin-top:15px">
+                <div>
+                  <label class="lab">Kerf (blade) <span
+                      style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-faint)">—
+                      fixed</span></label>
+                  <div class="with-unit"><input type="number" id="kerf" value="0" disabled><span class="u">mm</span>
+                  </div>
+                </div>
+                <div>
+                  <label class="lab">Units</label>
+                  <select id="unit" onchange="changeUnit()">
+                    <option value="mm">mm</option>
+                    <option value="cm">cm</option>
+                    <option value="in">inch</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h">
+              <h2>Required Pieces</h2>
+              <span class="num" id="pieceCount">00</span>
+            </div>
+            <div class="card-b">
+              <div class="parts lin" id="partsContainer"></div>
+              <div class="import-row">
+                <button class="btn add-row" onclick="addPart()">+ Add piece</button>
+                <button class="btn add-row" onclick="document.getElementById('fileInput').click()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    style="margin-right:-2px">
+                    <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+                  </svg>
+                  Import file
+                </button>
+              </div>
+              <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="onFile(event)">
+              <div class="import-hint">
+                Excel / CSV columns: <b id="hintCols"></b> · values in <b id="hintUnit">mm</b>.
+              </div>
+              <div class="import-msg" id="importMsg"></div>
+            </div>
+          </div>
+
+          <button class="btn btn-accent" style="margin-top:20px" onclick="optimize()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M5 12l4 4L19 6" />
+            </svg>
+            Optimize cuts
+          </button>
+        </div>
+
+        <!-- ============ RESULTS ============ -->
+        <div class="results">
+          <div class="toolbar">
+            <button class="btn btn-accent" style="width:auto;padding:9px 18px" onclick="reoptimize()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M23 4v6h-6M1 20v-6h6" />
+                <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
+              </svg>
+              Optimize
+            </button>
+            <button class="btn btn-ghost" onclick="window.print()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path
+                  d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-3a2 2 0 012-2h16a2 2 0 012 2v3a2 2 0 01-2 2h-2M6 14h12v8H6z" />
+              </svg>
+              Print plan
+            </button>
+            <!-- <button class="btn btn-ghost" onclick="loadSample()">Load sample</button> -->
+            <button class="btn btn-ghost" onclick="clearAll()">Clear</button>
+          </div>
+          <div id="resultArea"></div>
+        </div>
+      </div>
+    </div><!-- /optView -->
+
+    <div id="cladView" style="display:none">
+      <div class="card">
+        <div class="card-h">
+          <h2>Clad Order Form</h2><span class="num" id="cladCount">00</span>
+        </div>
+        <div class="card-b">
+          <div class="clad-color-row">
+            <label for="cladMaterial">Material</label>
+            <select id="cladMaterial" onchange="onCladMaterial(this.value)"></select>
+            <label for="cladColor" style="margin-left:10px">Colour / finish</label>
+            <select id="cladColor"
+              onchange="cladColorVal=this.value; saveCladPrefs(); renderCladTable(); markCladMatColour()"></select>
+          </div>
+          <div class="clad-wrap">
+            <table class="clad-table" id="cladTable"></table>
+          </div>
+          <div class="import-row" style="margin-top:14px">
+            <input type="file" id="cladFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="onCladFile(event)">
+            <input type="file" id="codeFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="onCodeFile(event)">
+            <button class="btn add-row" onclick="addCladRow()">+ Add row</button>
+            <button class="btn add-row" id="codeUploadBtn" style="display:none" onclick="document.getElementById('codeFile').click()"
+              title="Upload a Product/Cover/Colour/Material → Code sheet to auto-fill Client Code (admin only)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                style="margin-right:-1px">
+                <path d="M4 4h16v16H4zM4 9h16M9 9v11" />
+              </svg>
+              Upload Code Sheet
+            </button>
+            <button class="btn add-row" onclick="document.getElementById('cladFile').click()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                style="margin-right:-1px">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              Upload Excel / CSV
+            </button>
+            <button class="btn add-row" onclick="clearClad()">Clear</button>
+            <button class="btn add-row btn-accent" style="width:auto;padding:9px 18px" onclick="buildFromClad()">Build
+              cut list →</button>
+          </div>
+          <div id="cladMsg" class="import-msg"></div>
+          <div class="clad-note">Each row is cut as <b>Width × TLength</b> from the coil. Leave Width / TLength blank to
+            cut <b>Cover × Length</b> instead. Panels wider than 1200&nbsp;mm run lengthwise automatically. <b>Type =
+              Tapered</b> adds the taper allowance to the width.</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="factorView" style="display:none">
+      <div class="card">
+        <div class="card-h">
+          <h2>Factor Table</h2><span class="num">G</span>
+        </div>
+        <div class="card-b">
+          <p class="clad-note" style="margin:0 0 14px">Girth factors per profile — the flat <b>Width</b> for each cover
+            / pan / corner condition. Cells can hold numbers, ranges (e.g. <code>90-100</code>) or formulas (e.g.
+            <code>pan + 130</code>). Edit any cell.
+          </p>
+          <div class="clad-wrap">
+            <table class="clad-table factor-table" id="factorTable"></table>
+          </div>
+          <div class="import-row" style="margin-top:14px">
+            <input type="file" id="factorFile" accept=".xlsx,.xls,.csv" style="display:none"
+              onchange="onFactorFile(event)">
+            <button class="btn add-row" onclick="document.getElementById('factorFile').click()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                style="margin-right:-1px">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              Upload Excel / CSV
+            </button>
+            <button class="btn add-row" onclick="addFactorRow()">+ Add row</button>
+            <button class="btn add-row" onclick="addFactorCol()">+ Add profile</button>
+            <button class="btn add-row" onclick="resetFactor()">Reset to default</button>
+            <button class="btn add-row" id="factorSaveBtn" onclick="saveFactorToDb()"
+              title="Save the factor table for everyone — your name and the time are recorded for the admin history">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                style="margin-right:-1px">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8" />
+              </svg>
+              Save to database
+            </button>
+          </div>
+          <div id="factorMsg" class="import-msg"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <span>C &amp; F CUTTER · client-side cutting optimizer — no data leaves your browser</span>
+      <span class="mono">FFD + guillotine bin-packing</span>
+    </footer>
+  </div>
+
+  <script>
+    /* ---------------- state ---------------- */
+    const PALETTE = ['#e0521b', '#1d6f6b', '#5a8f29', '#3a6ea5', '#b5446e', '#7d5ba6', '#c79a17', '#a8503a', '#2d8a8a', '#946b3d', '#8a5cc4', '#cc7a00'];
+    let MODE = 'panel';
+    let UNIT = 'mm';
+    const UNIT_FACTOR = { mm: 1, cm: 10, in: 25.4 }; // -> internal mm
+
+    let parts = []; // {id, len|w,h, qty, label, color}
+    let pid = 0;
+    let panelStocks = []; // {id, len(mm), w(mm), qty(null=∞)}  available stock sheets
+    let psid = 0;
+    let planStocks = [];        // individual stock instances in the current plan (editable)
+    let planUnplaceable = [];
+    let stockSeq = 0;
+    let editMode = false;       // panel-move editing mode
+    let selected = null;        // {stockId, pieceIdx}
+    let lastRot = false;
+    function nextColor(i) { return PALETTE[i % PALETTE.length]; }
+
+    /* ---------------- unit helpers ---------------- */
+    function f() { return UNIT_FACTOR[UNIT]; }
+    function toMM(v) { return v * f(); }
+    function fromMM(v) { return v / f(); }
+    function fmt(mm) {
+      const v = mm / f();
+      const dp = UNIT === 'in' ? 2 : (UNIT === 'cm' ? 1 : (Math.abs(v - Math.round(v)) < 1e-6 ? 0 : 1));
+      return v.toLocaleString(undefined, { maximumFractionDigits: dp, minimumFractionDigits: dp > 0 && UNIT !== 'mm' ? dp : 0 });
+    }
+    function uLabel() { return UNIT; }
+
+    /* ---------------- parts UI ---------------- */
+    function renderParts() {
+      const c = document.getElementById('partsContainer');
+      c.className = 'parts ' + (MODE === 'linear' ? 'lin' : 'pan');
+      let head = MODE === 'linear'
+        ? `<div class="parts-head"><span>Piece</span><span>Length</span><span>Qty</span><span></span></div>`
+        : `<div class="parts-head"><span>Piece</span><span>Width</span><span>Length</span><span>Qty</span><span></span></div>`;
+      // fix grid (head has same cols as rows)
+      head = MODE === 'linear'
+        ? `<div class="parts-head"><span>Piece label</span><span>Length</span><span>Qty</span><span></span></div>`
+        : `<div class="parts-head"><span>Label</span><span>Width</span><span>Length</span><span>Qty</span><span></span></div>`;
+      let rows = parts.map((p, i) => {
+        const sw = `<span class="swatch" style="background:${p.color}"></span>`;
+        if (MODE === 'linear') {
+          return `<div class="part-row">
+        <div class="lab-cell">${sw}<input type="text" value="${esc(p.label)}" oninput="upd(${p.id},'label',this.value)" placeholder="Part ${i + 1}"></div>
+        <input type="number" value="${num(p.len)}" min="1" oninput="upd(${p.id},'len',this.value)">
+        <input type="number" value="${p.qty}" min="1" oninput="upd(${p.id},'qty',this.value)">
+        <button class="del" onclick="delPart(${p.id})" title="Remove">×</button>
+      </div>`;
+        } else {
+          return `<div class="part-row">
+        <div class="lab-cell">${sw}<input type="text" value="${esc(p.label)}" oninput="upd(${p.id},'label',this.value)" placeholder="Part ${i + 1}"></div>
+        <input type="number" value="${num(p.w)}" min="1" oninput="upd(${p.id},'w',this.value)">
+        <input type="number" value="${num(p.h)}" min="1" oninput="upd(${p.id},'h',this.value)">
+        <input type="number" value="${p.qty}" min="1" oninput="upd(${p.id},'qty',this.value)">
+        <button class="del" onclick="delPart(${p.id})" title="Remove">×</button>
+      </div>`;
+        }
+      }).join('');
+      c.innerHTML = head + rows;
+      document.getElementById('pieceCount').textContent = String(parts.reduce((s, p) => s + (+p.qty || 0), 0)).padStart(2, '0');
+    }
+    function num(mm) { const v = fromMM(mm); return Math.round(v * 1000) / 1000; }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+    function upd(id, key, val) {
+      const p = parts.find(x => x.id === id); if (!p) return;
+      if (key === 'label') { p.label = val; }
+      else if (key === 'qty') { p.qty = Math.max(1, Math.floor(+val || 1)); }
+      else { p[key] = toMM(Math.max(0, +val || 0)); }
+      clearTimeout(window._t); window._t = setTimeout(optimize, 350);
+      if (key === 'qty') document.getElementById('pieceCount').textContent = String(parts.reduce((s, p) => s + (+p.qty || 0), 0)).padStart(2, '0');
+    }
+    function addPart() {
+      const i = parts.length;
+      const base = { id: ++pid, qty: 1, label: '', color: nextColor(i) };
+      if (MODE === 'linear') parts.push({ ...base, len: toMM(800) });
+      else parts.push({ ...base, w: toMM(600), h: toMM(400) });
+      renderParts(); optimize();
+    }
+    function delPart(id) { parts = parts.filter(p => p.id !== id); renderParts(); optimize(); }
+    function clearAll() { parts = []; renderParts(); if (MODE === 'panel') suggestStocks(); else optimize(); }
+
+    /* ---------------- stock inventory (panel mode) ---------------- */
+    function renderStockList() {
+      const c = document.getElementById('stockList'); if (!c) return;
+      if (!panelStocks.length) {
+        c.innerHTML = `<div class="stock-empty">No stock defined — click Suggest to auto-fill, or Add stock. (Falls back to cut-to-length.)</div>`;
+        return;
+      }
+      const head = `<div class="stock-head"><span>Length</span><span>Width</span><span>Qty</span><span></span></div>`;
+      const rows = panelStocks.map(s => `<div class="stock-row">
+    <div class="with-unit"><input type="number" min="1" value="${num(s.len)}" oninput="updStock(${s.id},'len',this.value)"><span class="u">${uLabel()}</span></div>
+    <div class="with-unit"><input type="number" min="1" value="${num(s.w)}" oninput="updStock(${s.id},'w',this.value)"><span class="u">${uLabel()}</span></div>
+    <input type="number" min="0" placeholder="∞" value="${s.qty == null ? '' : s.qty}" oninput="updStock(${s.id},'qty',this.value)">
+    <button class="del" onclick="delStock(${s.id})" title="Remove">×</button>
+  </div>`).join('');
+      c.innerHTML = head + rows;
+    }
+    function addStock() {
+      const longest = parts.filter(p => p.w > 0 && p.h > 0).reduce((m, p) => Math.max(m, p.h), 0) || toMM(6000);
+      panelStocks.push({ id: ++psid, len: longest, w: toMM(1200), qty: null });
+      renderStockList(); optimize();
+    }
+    function delStock(id) { panelStocks = panelStocks.filter(s => s.id !== id); renderStockList(); optimize(); }
+    function updStock(id, key, val) {
+      const s = panelStocks.find(x => x.id === id); if (!s) return;
+      if (key === 'qty') { const v = Math.floor(+val || 0); s.qty = (val === '' || v <= 0) ? null : v; }
+      else { s[key] = toMM(Math.max(0, +val || 0)); }
+      clearTimeout(window._ts); window._ts = setTimeout(optimize, 350);
+    }
+    function suggestStocks() {
+      const active = parts.filter(p => (+p.qty > 0) && p.w > 0 && p.h > 0);
+      if (!active.length) { panelStocks = []; renderStockList(); optimize(); return; }
+      const plan = optimizePanelCTL(toMM(1200), active, document.getElementById('allowRotate').checked);
+      const tally = {};
+      plan.stocks.forEach(st => { const k = Math.round(st.len); tally[k] = (tally[k] || 0) + 1; });
+      panelStocks = Object.keys(tally).map(Number).sort((a, b) => b - a).map(len => ({ id: ++psid, len, w: toMM(1200), qty: tally[len] }));
+      renderStockList(); optimize();
+    }
+
+    /* ---------------- mode + unit ---------------- */
+    function applyModeUI(m) {
+      MODE = 'panel';
+      const ps = document.getElementById('panelStock'); if (ps) ps.style.display = 'block';
+      const st = document.getElementById('stockTitle'); if (st) st.textContent = 'Sheet Material';
+      refreshHint();
+      renderStockList();
+    }
+    function setMode(m) { /* panel-only */ }
+    function refreshHint() {
+      const cols = document.getElementById('hintCols');
+      const u = document.getElementById('hintUnit');
+      if (cols) cols.textContent = 'Label · Width · Length · Qty · IsTapered';
+      if (u) u.textContent = uLabel();
+    }
+    function changeUnit() {
+      const newU = document.getElementById('unit').value;
+      UNIT = newU;
+      document.querySelectorAll('.uu').forEach(e => e.textContent = uLabel());
+      refreshHint();
+      renderParts();
+      renderStockList();
+      optimize();
+    }
+
+    /* ---------------- LINEAR optimizer (Best-Fit Decreasing) ---------------- */
+    function optimizeLinear(stockLen, kerf, items) {
+      const flat = [];
+      items.forEach(p => { for (let i = 0; i < p.qty; i++) flat.push({ len: p.len, label: p.label, color: p.color, src: p.id }); });
+      const unplaceable = flat.filter(p => p.len > stockLen);
+      const place = flat.filter(p => p.len <= stockLen).sort((a, b) => b.len - a.len);
+      const bars = [];
+      for (const piece of place) {
+        let target = null, bestRemain = Infinity;
+        for (const bar of bars) {
+          const need = bar.pieces.length === 0 ? piece.len : piece.len + kerf;
+          const remain = stockLen - bar.used - need;
+          if (remain >= -1e-6 && remain < bestRemain) { bestRemain = remain; target = bar; }
+        }
+        if (!target) { target = { pieces: [], used: 0 }; bars.push(target); }
+        target.used += target.pieces.length === 0 ? piece.len : piece.len + kerf;
+        target.pieces.push(piece);
+      }
+      // compute x positions
+      bars.forEach(bar => {
+        let x = 0; bar.layout = [];
+        bar.pieces.forEach((pc, i) => {
+          if (i > 0) x += kerf;
+          bar.layout.push({ ...pc, x });
+          x += pc.len;
+        });
+        bar.offcut = stockLen - bar.used;
+      });
+      return { bars, unplaceable, stockLen };
+    }
+
+    /* ---------------- PANEL optimizer (guillotine, best-short-side-fit) ---------------- */
+    function optimizePanel(sheetW, sheetH, kerf, allowRotate, items, splitMode) {
+      splitMode = splitMode || 'area';
+      const list = [];
+      items.forEach(p => { for (let i = 0; i < p.qty; i++) list.push({ w: p.w, h: p.h, label: p.label, color: p.color, src: p.id }); });
+      const unplaceable = list.filter(p => {
+        const fits = (p.w <= sheetW && p.h <= sheetH);
+        const fitsRot = allowRotate && (p.h <= sheetW && p.w <= sheetH);
+        return !(fits || fitsRot);
+      });
+      const place = list.filter(p => !unplaceable.includes(p))
+        .sort((a, b) => (b.w * b.h) - (a.w * a.h) || Math.max(b.w, b.h) - Math.max(a.w, a.h));
+      const sheets = [];
+      const newSheet = () => ({ placements: [], free: [{ x: 0, y: 0, w: sheetW, h: sheetH }] });
+
+      function tryPlace(sheet, it) {
+        const orients = [{ w: it.w, h: it.h, rot: false }];
+        if (allowRotate && it.w !== it.h) orients.push({ w: it.h, h: it.w, rot: true });
+        let best = null;
+        for (let i = 0; i < sheet.free.length; i++) {
+          const fr = sheet.free[i];
+          for (const o of orients) {
+            if (o.w <= fr.w + 1e-6 && o.h <= fr.h + 1e-6) {
+              const score = Math.min(fr.w - o.w, fr.h - o.h); // best short side fit
+              if (best === null || score < best.score) best = { i, o, fr, score };
+            }
+          }
+        }
+        if (!best) return false;
+        const { i, o, fr } = best;
+        sheet.placements.push({ x: fr.x, y: fr.y, w: o.w, h: o.h, piece: it, rotated: o.rot });
+        sheet.free.splice(i, 1);
+        const usedW = Math.min(o.w + kerf, fr.w);
+        const usedH = Math.min(o.h + kerf, fr.h);
+        const rightW = fr.w - usedW, bottomH = fr.h - usedH;
+        if (rightW > 0.5 && bottomH > 0.5) {
+          // guillotine split. 'rip' keeps a narrow side strip full-length so long thin pieces
+          // (e.g. 250-wide flashings) can backfill it; 'area' keeps the larger leftover rectangle.
+          const ripFirst = (splitMode === 'rip') ? (rightW <= bottomH) : (fr.w * bottomH < rightW * fr.h);
+          if (ripFirst) {
+            sheet.free.push({ x: fr.x + usedW, y: fr.y, w: rightW, h: fr.h });         // right strip, full height
+            sheet.free.push({ x: fr.x, y: fr.y + usedH, w: usedW, h: bottomH });       // bottom under the piece
+          } else {
+            sheet.free.push({ x: fr.x, y: fr.y + usedH, w: fr.w, h: bottomH });        // bottom, full width
+            sheet.free.push({ x: fr.x + usedW, y: fr.y, w: rightW, h: usedH });        // right beside the piece
+          }
+        } else if (rightW > 0.5) {
+          sheet.free.push({ x: fr.x + usedW, y: fr.y, w: rightW, h: fr.h });
+        } else if (bottomH > 0.5) {
+          sheet.free.push({ x: fr.x, y: fr.y + usedH, w: fr.w, h: bottomH });
+        }
+        sheet.free = sheet.free.filter(rr => rr.w > 0.5 && rr.h > 0.5);
+        return true;
+      }
+
+      for (const it of place) {
+        let done = false;
+        for (const s of sheets) { if (tryPlace(s, it)) { done = true; break; } }
+        if (!done) { const s = newSheet(); sheets.push(s); tryPlace(s, it); }
+      }
+      return { sheets, unplaceable, sheetW, sheetH };
+    }
+
+    /* ---------------- run ---------------- */
+    function optimize() {
+      const kerf = 0; // fixed at 0
+      const active = parts.filter(p => (+p.qty > 0) && (MODE === 'linear' ? p.len > 0 : (p.w > 0 && p.h > 0)));
+      const area = document.getElementById('resultArea');
+      if (active.length === 0) {
+        area.innerHTML = `<div class="card"><div class="empty"><div class="big">No pieces yet</div>
+      Add the parts you need to cut, then hit Optimize.</div></div>`;
+        return;
+      }
+      if (MODE === 'linear') {
+        const stockLen = toMM(+document.getElementById('stockLen').value || 0);
+        renderLinear(optimizeLinear(stockLen, kerf, active), stockLen, kerf);
+      } else {
+        const rot = document.getElementById('allowRotate').checked;
+        const defs = panelStocks.filter(s => s.len > 0 && s.w > 0).map(s => ({ len: s.len, w: s.w, qty: (s.qty == null || s.qty <= 0) ? Infinity : s.qty }));
+        const res = defs.length ? optimizeWithStock(active, defs, rot)
+          : optimizePanelCTL(toMM(1200), active, rot);
+        lastRot = rot;
+        planStocks = res.stocks.map(st => { st.id = 'k' + (++stockSeq); st.pieces = st.placements.map(pl => pl.piece); return st; });
+        planUnplaceable = res.unplaceable;
+        selected = null;
+        renderPlan();
+      }
+    }
+
+    /* ---------------- plan editing: re-pack a single stock, move panels between sheets ---------------- */
+    function tryFitInto(st, it, rot) {
+      const orients = [{ w: it.w, h: it.h, rot: false }];
+      if (rot && it.w !== it.h) orients.push({ w: it.h, h: it.w, rot: true });
+      let best = null;
+      for (let i = 0; i < st.free.length; i++) {
+        const fr = st.free[i];
+        for (const o of orients) {
+          if (o.w <= fr.w + 1e-6 && o.h <= fr.h + 1e-6) {
+            const sc = Math.min(fr.w - o.w, fr.h - o.h);
+            if (best === null || sc < best.sc) best = { i, o, fr, sc };
+          }
+        }
+      }
+      if (!best) return false;
+      const { i, o, fr } = best;
+      st.placements.push({ x: fr.x, y: fr.y, w: o.w, h: o.h, piece: it, rotated: o.rot });
+      st.free.splice(i, 1);
+      const rW = fr.w - o.w, bH = fr.h - o.h;
+      if (rW > 0.5) { st.cutLen += o.h; st.cuts++; }
+      if (bH > 0.5) { st.cutLen += o.w; st.cuts++; }
+      if (rW > 0.5 && bH > 0.5) {
+        if (rW <= bH) { st.free.push({ x: fr.x + o.w, y: fr.y, w: rW, h: fr.h }); st.free.push({ x: fr.x, y: fr.y + o.h, w: o.w, h: bH }); }
+        else { st.free.push({ x: fr.x, y: fr.y + o.h, w: fr.w, h: bH }); st.free.push({ x: fr.x + o.w, y: fr.y, w: rW, h: o.h }); }
+      } else if (rW > 0.5) { st.free.push({ x: fr.x + o.w, y: fr.y, w: rW, h: fr.h }); }
+      else if (bH > 0.5) { st.free.push({ x: fr.x, y: fr.y + o.h, w: fr.w, h: bH }); }
+      st.free = st.free.filter(r => r.w > 0.5 && r.h > 0.5);
+      return true;
+    }
+    function packStock(st, rot) {
+      const order = st.pieces.slice().sort((a, b) => (b.w * b.h) - (a.w * a.h) || b.h - a.h);
+      st.placements = []; st.free = [{ x: 0, y: 0, w: st.w, h: st.len }]; st.cuts = 0; st.cutLen = 0;
+      const unplaced = [];
+      for (const it of order) { if (!tryFitInto(st, it, rot)) unplaced.push(it); }
+      return unplaced;
+    }
+    function fitsInStock(st, piece, rot) {
+      const temp = { len: st.len, w: st.w, pieces: st.pieces.concat([piece]) };
+      return packStock(temp, rot).length === 0;
+    }
+    function selectPanel(stockId, idx) {
+      if (selected && selected.stockId === stockId && selected.pieceIdx === idx) selected = null;
+      else selected = { stockId, pieceIdx: idx };
+      renderPlan();
+    }
+    function cancelMove() { selected = null; renderPlan(); }
+    function movePanel(srcId, idx, dstId) {
+      const src = planStocks.find(s => s.id === srcId), dst = planStocks.find(s => s.id === dstId);
+      if (!src || !dst) return;
+      const piece = src.pieces[idx]; if (!piece) return;
+      src.pieces.splice(idx, 1);
+      dst.pieces.push(piece);
+      const u = packStock(dst, lastRot);
+      if (u.length) { // safety: didn't fit, revert
+        dst.pieces.pop(); src.pieces.splice(idx, 0, piece);
+        packStock(src, lastRot); packStock(dst, lastRot);
+      } else {
+        packStock(src, lastRot);
+        if (src.pieces.length === 0) planStocks = planStocks.filter(s => s !== src);
+      }
+      selected = null;
+      renderPlan();
+    }
+    function toggleEdit() { editMode = !editMode; selected = null; renderPlan(); }
+    function reoptimize() {
+      clearTimeout(window._t); clearTimeout(window._ts);   // run any pending edits now
+      editMode = false; selected = null;
+      optimize();                                           // rebuild plan from current stock + pieces
+    }
+
+    /* ---------------- drag & drop panels between sheets ---------------- */
+    let drag = null;
+    function sheetAt(x, y) { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.sheet-card[data-stock]') : null; }
+    function clearDropHints() { document.querySelectorAll('.sheet-card.drop-ok,.sheet-card.drop-no').forEach(el => el.classList.remove('drop-ok', 'drop-no')); }
+    function onPlanPointerDown(e) {
+      if (!editMode || (e.button !== undefined && e.button !== 0)) return;
+      const g = e.target.closest && e.target.closest('[data-piece]');
+      if (!g) return;
+      const stockId = g.getAttribute('data-stock'), pieceIdx = +g.getAttribute('data-piece');
+      const st = planStocks.find(s => s.id === stockId); if (!st) return;
+      const piece = st.pieces[pieceIdx]; if (!piece) return;
+      drag = { stockId, pieceIdx, piece, moved: false, startX: e.clientX, startY: e.clientY, ghost: null };
+      window.addEventListener('pointermove', onPlanPointerMove);
+      window.addEventListener('pointerup', onPlanPointerUp);
+      e.preventDefault();
+    }
+    function onPlanPointerMove(e) {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        const gh = document.createElement('div');
+        gh.className = 'drag-ghost';
+        gh.innerHTML = `<b>${esc(drag.piece.label || 'panel')}</b> ${fmt(drag.piece.h)}×${fmt(drag.piece.w)}`;
+        gh.style.background = drag.piece.color;
+        gh.style.color = textColor(drag.piece.color);
+        document.body.appendChild(gh);
+        drag.ghost = gh;
+        document.body.classList.add('dragging');
+      }
+      drag.ghost.style.left = e.clientX + 'px';
+      drag.ghost.style.top = e.clientY + 'px';
+      clearDropHints();
+      const card = sheetAt(e.clientX, e.clientY);
+      if (card) {
+        const id = card.getAttribute('data-stock');
+        if (id !== drag.stockId) {
+          const dst = planStocks.find(s => s.id === id);
+          if (dst) card.classList.add(fitsInStock(dst, drag.piece, lastRot) ? 'drop-ok' : 'drop-no');
+        }
+      }
+    }
+    function onPlanPointerUp(e) {
+      window.removeEventListener('pointermove', onPlanPointerMove);
+      window.removeEventListener('pointerup', onPlanPointerUp);
+      const d = drag; drag = null;
+      document.body.classList.remove('dragging');
+      if (d.ghost) d.ghost.remove();
+      clearDropHints();
+      if (!d.moved) { selectPanel(d.stockId, d.pieceIdx); return; }   // a tap, not a drag
+      const card = sheetAt(e.clientX, e.clientY);
+      const dstId = card && card.getAttribute('data-stock');
+      if (dstId && dstId !== d.stockId) {
+        const dst = planStocks.find(s => s.id === dstId);
+        if (dst && fitsInStock(dst, d.piece, lastRot)) { movePanel(d.stockId, d.pieceIdx, dstId); return; }
+      }
+      renderPlan(); // dropped on same sheet, empty space, or a sheet with no room
+    }
+
+    // Pack pieces into a user-defined stock inventory. Each stock has its own length, width and
+    // quantity (Infinity = unlimited). Pieces are placed largest-first; a new piece opens the
+    // SMALLEST-area available stock it fits in. Pieces that fit no available stock are listed.
+    function optimizeWithStock(items, stockDefs, allowRotate) {
+      // PRIMARY: fill each sheet with the longest-fitting panels before opening the next sheet.
+      const primary = packFillSheets(items, stockDefs, allowRotate);
+      // Safety nets: alternative orderings. Only used if one strands FEWER pieces than the
+      // fill method, so we never leave a placeable piece out just to honour the fill order.
+      const orders = [
+        (a, b) => (b.h - a.h) || (b.w - a.w),                                   // longest first
+        (a, b) => (b.w * b.h) - (a.w * a.h) || (b.h - a.h),                         // largest area first
+        (a, b) => (b.w - a.w) || (b.h - a.h),                                   // widest first
+        (a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || (b.w * b.h - a.w * a.h), // longest side first
+      ];
+      let best = primary;
+      for (const order of orders) {
+        const r = packStockPlan(items, stockDefs, allowRotate, order);
+        if (r.unplaceable.length < best.unplaceable.length) best = r;   // strictly fewer unplaced wins
+      }
+      return best;
+    }
+    // Fill-sheets strategy: open a sheet for the longest unplaced panel, then repeatedly add the
+    // longest remaining panel that still fits the sheet's leftover space; start a new sheet only
+    // when nothing more fits.
+    function packFillSheets(items, stockDefs, allowRotate) {
+      const list = [];
+      items.forEach(p => { for (let i = 0; i < p.qty; i++) list.push({ w: p.w, h: p.h, label: p.label, color: p.color, tapered: p.tapered, taperAdd: p.taperAdd, src: p.id }); });
+      const defs = stockDefs.slice().sort((a, b) => (a.len * a.w) - (b.len * b.w));   // smallest stock first
+      const remaining = defs.map(d => d.qty);
+      const fits = (d, it) => (it.w <= d.w + 1e-6 && it.h <= d.len + 1e-6) || (allowRotate && it.h <= d.w + 1e-6 && it.w <= d.len + 1e-6);
+      let pool = list.slice().sort((a, b) => (b.h - a.h) || (b.w - a.w));   // longest first
+      const stocks = [], unplaceable = [];
+      while (pool.length) {
+        const P0 = pool[0];
+        let di = -1;
+        for (let k = 0; k < defs.length; k++) { if (remaining[k] > 0 && fits(defs[k], P0)) { di = k; break; } }
+        if (di < 0) { unplaceable.push(P0); pool.shift(); continue; }     // no stock can hold it
+        remaining[di]--;
+        const d = defs[di];
+        const st = { len: d.len, w: d.w, placements: [], free: [{ x: 0, y: 0, w: d.w, h: d.len }], cuts: 0, cutLen: 0 };
+        stocks.push(st);
+        tryFitInto(st, P0, allowRotate);
+        pool.shift();
+        // keep adding the longest remaining panel that fits this sheet's leftover space
+        let added = true;
+        while (added) {
+          added = false;
+          for (let i = 0; i < pool.length; i++) {
+            if (tryFitInto(st, pool[i], allowRotate)) { pool.splice(i, 1); added = true; break; }
+          }
+        }
+      }
+      return { stocks, unplaceable };
+    }
+    function packStockPlan(items, stockDefs, allowRotate, orderFn) {
+      const list = [];
+      items.forEach(p => { for (let i = 0; i < p.qty; i++) list.push({ w: p.w, h: p.h, label: p.label, color: p.color, tapered: p.tapered, taperAdd: p.taperAdd, src: p.id }); });
+      const defs = stockDefs.slice().sort((a, b) => (a.len * a.w) - (b.len * b.w));   // smallest area first
+      const remaining = defs.map(d => d.qty);
+      const fits = (d, it) => (it.w <= d.w + 1e-6 && it.h <= d.len + 1e-6) || (allowRotate && it.h <= d.w + 1e-6 && it.w <= d.len + 1e-6);
+      const unplaceable = list.filter(p => !defs.some(d => fits(d, p)));
+      const place = list.filter(p => !unplaceable.includes(p)).sort(orderFn);
+
+      function tryFit(st, it) {
+        const orients = [{ w: it.w, h: it.h, rot: false }];
+        if (allowRotate && it.w !== it.h) orients.push({ w: it.h, h: it.w, rot: true });
+        let best = null;
+        for (let i = 0; i < st.free.length; i++) {
+          const fr = st.free[i];
+          for (const o of orients) {
+            if (o.w <= fr.w + 1e-6 && o.h <= fr.h + 1e-6) {
+              const sc = Math.min(fr.w - o.w, fr.h - o.h);
+              if (best === null || sc < best.sc) best = { i, o, fr, sc };
+            }
+          }
+        }
+        if (!best) return false;
+        const { i, o, fr } = best;
+        st.placements.push({ x: fr.x, y: fr.y, w: o.w, h: o.h, piece: it, rotated: o.rot });
+        st.free.splice(i, 1);
+        const rW = fr.w - o.w, bH = fr.h - o.h;
+        if (rW > 0.5) { st.cutLen += o.h; st.cuts++; }
+        if (bH > 0.5) { st.cutLen += o.w; st.cuts++; }
+        if (rW > 0.5 && bH > 0.5) {
+          if (rW <= bH) { st.free.push({ x: fr.x + o.w, y: fr.y, w: rW, h: fr.h }); st.free.push({ x: fr.x, y: fr.y + o.h, w: o.w, h: bH }); }
+          else { st.free.push({ x: fr.x, y: fr.y + o.h, w: fr.w, h: bH }); st.free.push({ x: fr.x + o.w, y: fr.y, w: rW, h: o.h }); }
+        } else if (rW > 0.5) { st.free.push({ x: fr.x + o.w, y: fr.y, w: rW, h: fr.h }); }
+        else if (bH > 0.5) { st.free.push({ x: fr.x, y: fr.y + o.h, w: fr.w, h: bH }); }
+        st.free = st.free.filter(r => r.w > 0.5 && r.h > 0.5);
+        return true;
+      }
+
+      const stocks = [], stillUnplaced = [];
+      for (const it of place) {
+        let done = false;
+        for (const st of stocks) { if (tryFit(st, it)) { done = true; break; } }
+        if (done) continue;
+        let di = -1;
+        for (let k = 0; k < defs.length; k++) { if (remaining[k] > 0 && fits(defs[k], it)) { di = k; break; } }
+        if (di < 0) { stillUnplaced.push(it); continue; }
+        remaining[di]--;
+        const d = defs[di];
+        const st = { len: d.len, w: d.w, placements: [], free: [{ x: 0, y: 0, w: d.w, h: d.len }], cuts: 0, cutLen: 0 };
+        stocks.push(st);
+        tryFit(st, it);
+      }
+      return { stocks, unplaceable: unplaceable.concat(stillUnplaced) };
+    }
+
+    // Cut-to-length stock plan (OptiCutter-style): each stock is 1200 wide and cut to the
+    // length of the longest piece placed on it; further pieces are added only if they fit in
+    // the leftover width WITHOUT extending the stock length. Pieces sorted longest-first.
+    function optimizePanelCTL(maxW, items, allowRotate) {
+      const list = [];
+      items.forEach(p => { for (let i = 0; i < p.qty; i++) list.push({ w: p.w, h: p.h, label: p.label, color: p.color, tapered: p.tapered, taperAdd: p.taperAdd, src: p.id }); });
+      const unplaceable = list.filter(p => p.w > maxW + 1e-6);
+      const place = list.filter(p => !unplaceable.includes(p)).sort((a, b) => b.h - a.h || b.w - a.w);
+
+      function tryFit(st, it) {
+        const orients = [{ w: it.w, h: it.h, rot: false }];
+        if (allowRotate && it.w !== it.h && it.h <= maxW) orients.push({ w: it.h, h: it.w, rot: true });
+        let best = null;
+        for (let i = 0; i < st.free.length; i++) {
+          const fr = st.free[i];
+          for (const o of orients) {
+            if (o.w <= fr.w + 1e-6 && o.h <= fr.h + 1e-6) {
+              const sc = Math.min(fr.w - o.w, fr.h - o.h);
+              if (best === null || sc < best.sc) best = { i, o, fr, sc };
+            }
+          }
+        }
+        if (!best) return false;
+        const { i, o, fr } = best;
+        st.placements.push({ x: fr.x, y: fr.y, w: o.w, h: o.h, piece: it, rotated: o.rot });
+        st.free.splice(i, 1);
+        const rW = fr.w - o.w, bH = fr.h - o.h;
+        // record guillotine cuts
+        if (rW > 0.5) { st.cutLen += o.h; st.cuts++; }
+        if (bH > 0.5) { st.cutLen += o.w; st.cuts++; }
+        if (rW > 0.5 && bH > 0.5) {
+          if (rW <= bH) { st.free.push({ x: fr.x + o.w, y: fr.y, w: rW, h: fr.h }); st.free.push({ x: fr.x, y: fr.y + o.h, w: o.w, h: bH }); }
+          else { st.free.push({ x: fr.x, y: fr.y + o.h, w: fr.w, h: bH }); st.free.push({ x: fr.x + o.w, y: fr.y, w: rW, h: o.h }); }
+        } else if (rW > 0.5) { st.free.push({ x: fr.x + o.w, y: fr.y, w: rW, h: fr.h }); }
+        else if (bH > 0.5) { st.free.push({ x: fr.x, y: fr.y + o.h, w: fr.w, h: bH }); }
+        st.free = st.free.filter(r => r.w > 0.5 && r.h > 0.5);
+        return true;
+      }
+
+      const stocks = [];
+      for (const it of place) {
+        let done = false;
+        for (const st of stocks) { if (tryFit(st, it)) { done = true; break; } }
+        if (!done) {
+          const st = { len: it.h, w: maxW, placements: [], free: [{ x: 0, y: 0, w: maxW, h: it.h }], cuts: 0, cutLen: 0 }; // internal guillotine cuts only
+          stocks.push(st);
+          tryFit(st, it);
+        }
+      }
+      return { stocks, unplaceable, maxW };
+    }
+
+    /* ---------------- render: stats helper ---------------- */
+    function statBlock(stats) {
+      return `<div class="stats">` + stats.map((s, i) => `
+    <div class="stat ${s.teal ? 'tealbar' : ''}">
+      <div class="k">${s.k}</div>
+      <div class="v">${s.v}${s.u ? ` <small>${s.u}</small>` : ''}</div>
+    </div>`).join('') + `</div>`;
+    }
+    function effBar(pct) {
+      const p = Math.max(0, Math.min(100, pct));
+      return `<div class="eff-wrap">
+    <div class="eff-track"><div class="eff-fill" style="width:${p}%"></div></div>
+    <div class="eff-labels"><span>Material yield</span><span><b>${p.toFixed(1)}%</b> used · <b>${(100 - p).toFixed(1)}%</b> waste</span></div>
+  </div>`;
+    }
+    function warnBlock(list, kind) {
+      if (!list.length) return '';
+      const tally = {};
+      list.forEach(p => {
+        const size = (p.len !== undefined) ? `${fmt(p.len)} ${uLabel()}` : `${fmt(p.w)} × ${fmt(p.h)} ${uLabel()}`;
+        const lab = p.label ? esc(p.label) : '';
+        const k = lab + '|' + size; tally[k] = (tally[k] || 0) + 1;
+      });
+      const itemsTxt = Object.keys(tally).map(k => {
+        const i = k.indexOf('|'), lab = k.slice(0, i), size = k.slice(i + 1);
+        return `<b>${lab ? lab + ' — ' : ''}${size}</b>${tally[k] > 1 ? ' ×' + tally[k] : ''}`;
+      }).join(', ');
+      return `<div class="warn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:0 0 auto;margin-top:1px"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+    <div><b>${list.length} piece(s) couldn't be placed</b> in the ${kind}: ${itemsTxt}. Add or enlarge a stock sheet that fits them — it needs enough length, width and remaining quantity.</div></div>`;
+    }
+
+    /* ---------------- render LINEAR ---------------- */
+    function renderLinear(res, stockLen, kerf) {
+      const { bars, unplaceable } = res;
+      const totalStock = bars.length * stockLen;
+      const usedLen = bars.reduce((s, b) => s + b.used, 0);
+      const totalCuts = bars.reduce((s, b) => s + Math.max(0, b.pieces.length), 0);
+      const eff = totalStock ? (usedLen / totalStock * 100) : 0;
+      const wasteLen = totalStock - usedLen;
+
+      let html = warnBlock(unplaceable, 'stock length');
+      html += statBlock([
+        { k: 'Stock bars', v: bars.length },
+        { k: 'Pieces cut', v: bars.reduce((s, b) => s + b.pieces.length, 0) },
+        { k: 'Total cuts', v: totalCuts },
+        { k: 'Offcut waste', v: fmt(wasteLen), u: uLabel(), teal: true },
+      ]);
+      html += effBar(eff);
+
+      html += `<div class="layouts">`;
+      bars.forEach((bar, bi) => {
+        const W = 920, H = 46, pad = 0;
+        const sc = W / stockLen;
+        let segs = bar.layout.map(pc => {
+          const x = pc.x * sc, w = pc.len * sc;
+          const tc = textColor(pc.color);
+          const showLabel = w > 34;
+          return `<g>
+        <rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H}" fill="${pc.color}" stroke="rgba(0,0,0,.18)"/>
+        ${showLabel ? `<text x="${(x + w / 2).toFixed(1)}" y="${H / 2 - 3}" fill="${tc}" font-size="12" font-weight="700" text-anchor="middle" font-family="JetBrains Mono">${fmt(pc.len)}</text>
+        <text x="${(x + w / 2).toFixed(1)}" y="${H / 2 + 12}" fill="${tc}" opacity=".85" font-size="9.5" text-anchor="middle" font-family="IBM Plex Sans">${esc(pc.label || '')}</text>` : ''}
+      </g>`;
+        }).join('');
+        // offcut
+        const offX = bar.used * sc;
+        const offW = (stockLen - bar.used) * sc;
+        let off = '';
+        if (offW > 1) {
+          off = `<rect x="${offX.toFixed(1)}" y="0" width="${offW.toFixed(1)}" height="${H}" fill="url(#hatch)" stroke="rgba(0,0,0,.12)"/>
+      ${offW > 50 ? `<text x="${(offX + offW / 2).toFixed(1)}" y="${H / 2 + 4}" fill="#8a7d68" font-size="11" text-anchor="middle" font-family="JetBrains Mono">${fmt(stockLen - bar.used)} ${uLabel()}</text>` : ''}`;
+        }
+        html += `<div class="sheet-card">
+      <div class="sheet-head">
+        <div class="t"><span class="badge">BAR ${String(bi + 1).padStart(2, '0')}</span> ${bar.pieces.length} piece(s)</div>
+        <div class="meta"><span>used <b>${fmt(bar.used)}</b>/${fmt(stockLen)} ${uLabel()}</span><span>offcut <b>${fmt(bar.offcut)}</b> ${uLabel()}</span></div>
+      </div>
+      <div class="barwrap">
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:46px">
+          ${hatchDef()}
+          ${segs}${off}
+          <rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#191510" stroke-width="2"/>
+        </svg>
+      </div>
+    </div>`;
+      });
+      html += `</div>`;
+      html += cutListLinear(parts.filter(p => p.len > 0 && p.qty > 0));
+      document.getElementById('resultArea').innerHTML = html;
+    }
+
+    /* ---------------- render PLAN (grouped layouts — OptiCutter style) ---------------- */
+    /* draw one stock instance as an <svg>; editable mode makes panels clickable */
+    function drawStockSVG(st, opts) {
+      opts = opts || {};
+      const editable = opts.editable, stockId = opts.stockId, selIdx = (opts.selIdx == null ? -1 : opts.selIdx);
+      const sc = opts.scale || Math.min(880 / Math.max(st.len, 1), 240 / Math.max(st.w, 1));
+      const sheetW = st.len * sc, sheetH = st.w * sc;     // this sheet's drawn size (to scale)
+      const viewW = opts.viewW || sheetW;             // shared canvas width  → all cards same width
+      const viewH = opts.viewH || sheetH;             // shared canvas height → all cards same height
+      const ls = parseFloat((document.getElementById('labelSize') || {}).value) || 1;
+      const labFont = 12 * ls, dimFont = 10 * ls, charW = 0.62;
+      const callouts = [];
+      const rects = st.placements.map(pl => {
+        const x = pl.y * sc, y = pl.x * sc, w = pl.h * sc, h = pl.w * sc; // transpose: length→x, width→y
+        const cx = x + w / 2, cy = y + h / 2;
+        const tc = textColor(pl.piece.color);
+        const lab = (pl.piece.label || '') + (pl.piece.tapered ? ' ↗' : '');
+        const dim = `${fmt(pl.w)}×${fmt(pl.h)}`; // width × length
+        const idx = editable ? st.pieces.indexOf(pl.piece) : -1;
+        const sel = editable && idx === selIdx;
+        const evt = editable ? ` data-stock="${stockId}" data-piece="${idx}" style="cursor:grab"` : '';
+        const stroke = sel ? `stroke="#2563eb" stroke-width="3.5"` : `stroke="rgba(0,0,0,.22)" stroke-width="1"`;
+        const rect = `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${pl.piece.color}" ${stroke}/>`;
+        const needW = Math.max(lab.length * charW * labFont, dim.length * charW * dimFont);
+        const needH = labFont * 1.05 + dimFont * 1.05;
+        let inner = '';
+        if (w >= needW + 4 && h >= needH + 2) {
+          const labY = cy - dimFont * 0.15, dimY = cy + labFont * 0.7;
+          inner = `<text x="${cx.toFixed(1)}" y="${labY.toFixed(1)}" fill="${tc}" font-size="${labFont.toFixed(1)}" font-weight="700" text-anchor="middle" font-family="JetBrains Mono">${esc(lab)}</text>
+        <text x="${cx.toFixed(1)}" y="${dimY.toFixed(1)}" fill="${tc}" opacity=".82" font-size="${dimFont.toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono">${dim}</text>`;
+        } else {
+          const oneLine = `${lab}  ${dim}`;
+          const lineFont = Math.min(labFont, (h - 2) / 1.15);
+          if (lineFont >= 6 && w >= oneLine.length * charW * lineFont + 4) {
+            inner = `<text x="${cx.toFixed(1)}" y="${(cy + lineFont * 0.35).toFixed(1)}" fill="${tc}" font-size="${lineFont.toFixed(1)}" font-weight="700" text-anchor="middle" font-family="JetBrains Mono">${esc(oneLine)}</text>`;
+          } else {
+            callouts.push({ cx, cy, lab, dim, color: pl.piece.color });
+          }
+        }
+        return `<g${evt}>${rect}${inner}</g>`;
+      }).join('');
+
+      const waste = st.free.filter(r => r.w > 1 && r.h > 1).map(r => {
+        const x = r.y * sc, y = r.x * sc, w = r.h * sc, h = r.w * sc;
+        return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="url(#hatch)" stroke="rgba(0,0,0,.07)"/>`;
+      }).join('');
+
+      let stripH = 0, calloutSvg = '';
+      if (callouts.length) {
+        stripH = labFont * 1.05 + dimFont * 1.05 + 18;
+        callouts.sort((a, b) => a.cx - b.cx);
+        const pad = 4, slotW = (sheetW - pad * 2) / callouts.length, baseY = viewH + 12;
+        calloutSvg = callouts.map((c, i) => {
+          const slotX = pad + slotW * (i + 0.5);
+          return `<g>
+        <line x1="${c.cx.toFixed(1)}" y1="${c.cy.toFixed(1)}" x2="${slotX.toFixed(1)}" y2="${(viewH + 5).toFixed(1)}" stroke="${c.color}" stroke-width="1" opacity=".75"/>
+        <circle cx="${c.cx.toFixed(1)}" cy="${c.cy.toFixed(1)}" r="${(2 * Math.min(ls, 1.6)).toFixed(1)}" fill="${c.color}" stroke="#fff" stroke-width=".6"/>
+        <text x="${slotX.toFixed(1)}" y="${(baseY + labFont * 0.85).toFixed(1)}" fill="#191510" font-size="${labFont.toFixed(1)}" font-weight="700" text-anchor="middle" font-family="JetBrains Mono">${esc(c.lab)}</text>
+        <text x="${slotX.toFixed(1)}" y="${(baseY + labFont * 0.85 + dimFont * 1.05).toFixed(1)}" fill="#6a6256" font-size="${dimFont.toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono">${c.dim}</text>
+      </g>`;
+        }).join('');
+      }
+      const totalH = viewH + stripH;
+      return `<svg viewBox="0 0 ${viewW.toFixed(1)} ${totalH.toFixed(1)}">
+    ${hatchDef()}
+    <rect x="0" y="0" width="${sheetW.toFixed(1)}" height="${sheetH.toFixed(1)}" fill="#fbf8f1"/>
+    ${waste}${rects}
+    <rect x="0" y="0" width="${sheetW.toFixed(1)}" height="${sheetH.toFixed(1)}" fill="none" stroke="#191510" stroke-width="2"/>
+    ${calloutSvg}
+  </svg>`;
+    }
+
+    /* ---------------- render PLAN (grouped layouts, or editable sheets) ---------------- */
+    function renderPlan() {
+      const stocks = planStocks, unplaceable = planUnplaceable;
+      const m2 = v => v / 1e6;
+      const resultArea = document.getElementById('resultArea');
+      if (!stocks.length) {
+        resultArea.innerHTML = `<div class="card"><div class="empty"><div class="big">No plan</div>Add pieces and stock to generate a cutting plan.</div></div>`;
+        return;
+      }
+
+      // ---- group identical layouts by signature (length + width + placements) ----
+      const groups = [];
+      const index = {};
+      stocks.forEach(st => {
+        const sig = Math.round(st.len) + 'x' + Math.round(st.w) + '|' + st.placements.map(p => `${(p.piece.label || '')}~${Math.round(p.w)}x${Math.round(p.h)}@${Math.round(p.x)},${Math.round(p.y)}`).sort().join(';');
+        if (index[sig] === undefined) { index[sig] = groups.length; groups.push({ sig, rep: 0, stock: st }); }
+        groups[index[sig]].rep++;
+      });
+      groups.sort((a, b) => b.stock.len - a.stock.len || b.stock.w - a.stock.w || b.rep - a.rep);
+      const ID = i => { let s = ''; i++; while (i > 0) { s = String.fromCharCode(65 + (i - 1) % 26) + s; i = Math.floor((i - 1) / 26); } return s; };
+
+      // ---- totals ----
+      const totalPieces = stocks.reduce((s, x) => s + x.placements.length, 0);
+      const pieceArea = stocks.reduce((s, x) => s + x.placements.reduce((a, p) => a + p.w * p.h, 0), 0);
+      const stockArea = stocks.reduce((s, x) => s + x.w * x.len, 0);
+      const totalStockLen = stocks.reduce((s, x) => s + x.len, 0);
+      const eff = stockArea ? pieceArea / stockArea * 100 : 0;
+      const cutLen = stocks.reduce((s, x) => s + x.cutLen, 0);
+      const cutQty = stocks.reduce((s, x) => s + x.cuts, 0);
+
+      let html = warnBlock(unplaceable, `available stock`);
+      html += statBlock([
+        { k: 'Panels area', v: m2(pieceArea).toFixed(2), u: `m² · ${totalPieces} · ${eff.toFixed(1)}% of stock` },
+        { k: 'Stock area', v: m2(stockArea).toFixed(2), u: `m² · ${eff.toFixed(1)}%` },
+        { k: 'Cutting layouts', v: groups.length },
+        { k: 'Cuts length', v: (cutLen / 1000).toFixed(1), u: `m · ${cutQty} cuts · ${totalPieces} pcs`, teal: true },
+      ]);
+      html += effBar(eff);
+
+      // ---- required stocks summary (by length × width) ----
+      const stockTally = {};
+      stocks.forEach(st => { const k = Math.round(st.len) + '×' + Math.round(st.w); stockTally[k] = (stockTally[k] || 0) + 1; });
+      const tallyRows = Object.keys(stockTally)
+        .sort((a, b) => { const [al, aw] = a.split('×').map(Number), [bl, bw] = b.split('×').map(Number); return bl - al || bw - aw; })
+        .map(key => { const [len, w] = key.split('×').map(Number); return `<tr><td>${fmt(len)} × ${fmt(w)} ${uLabel()}</td><td>${stockTally[key]}</td></tr>`; }).join('');
+      html += `<div class="cutlist" style="margin-top:0;margin-bottom:22px"><div class="card">
+    <div class="card-h"><h2>Required Stocks</h2><span class="num">${stocks.length} total · ${(totalStockLen / 1000).toFixed(2)} m</span></div>
+    <div class="card-b"><table><thead><tr><th>Stock dimensions</th><th>Qty</th></tr></thead><tbody>${tallyRows}</tbody></table></div>
+  </div></div>`;
+
+      // ---- edit-mode toolbar + move bar ----
+      html += `<div class="editbar">
+    <button class="btn ${editMode ? 'btn-accent' : 'btn-ghost'}" style="width:auto;padding:9px 16px" onclick="toggleEdit()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M5 6h14M5 18h14"/></svg>
+      ${editMode ? 'Done editing' : 'Edit panels'}
+    </button>
+    ${editMode ? `<span class="edithint">Drag a panel onto another sheet to move it, or tap to pick a destination.</span>` : ''}
+  </div>`;
+
+      if (editMode && selected) {
+        const src = stocks.find(s => s.id === selected.stockId);
+        const piece = src && src.pieces[selected.pieceIdx];
+        if (piece) {
+          const srcN = stocks.indexOf(src) + 1;
+          const cands = stocks.map((s, i) => ({ s, n: i + 1 })).filter(o => o.s !== src && fitsInStock(o.s, piece, lastRot));
+          const btns = cands.length
+            ? cands.map(o => `<button class="btn btn-ghost movebtn" onclick="movePanel('${src.id}',${selected.pieceIdx},'${o.s.id}')">→ Sheet ${o.n} <span class="dimnote">${fmt(o.s.len)}×${fmt(o.s.w)}</span></button>`).join('')
+            : `<span class="nofit">No other sheet has room for this panel.</span>`;
+          html += `<div class="movebar">
+        <div class="mb-info">Moving <b>${esc(piece.label || 'panel')}</b> · ${fmt(piece.w)}×${fmt(piece.h)} ${uLabel()} · from Sheet ${srcN}</div>
+        <div class="mb-actions">${btns}<button class="btn btn-ghost" onclick="cancelMove()">Cancel</button></div>
+      </div>`;
+        }
+      }
+
+      // ---- layout / sheet cards ----
+      // One shared scale + canvas size for every layout: same card width & height, each page-safe.
+      const maxLen = Math.max.apply(null, stocks.map(s => s.len).concat([1]));
+      const maxSW = Math.max.apply(null, stocks.map(s => s.w).concat([1]));
+      const CANVAS_W = 880, CANVAS_H = 240;
+      const canvasLenMM = Math.max(maxLen, maxSW * 2.4);          // keep canvas landscape so nothing is taller than a page
+      const planScale = Math.min(CANVAS_W / canvasLenMM, CANVAS_H / maxSW);
+      const drawOpts = { scale: planScale, viewW: canvasLenMM * planScale, viewH: maxSW * planScale };
+      html += `<div class="layouts${editMode ? ' editing-mode' : ''}">`;
+      if (editMode) {
+        stocks.forEach((st, i) => {
+          const used = st.placements.reduce((a, p) => a + p.w * p.h, 0);
+          const sEff = used / (st.w * st.len) * 100;
+          const sel = selected && selected.stockId === st.id;
+          html += `<div class="sheet-card${sel ? ' editing' : ''}" data-stock="${st.id}">
+        <div class="sheet-head">
+          <div class="t"><span class="badge">SHEET ${i + 1}</span></div>
+          <div class="meta"><span>stock <b>${fmt(st.len)} × ${fmt(st.w)}</b> ${uLabel()}</span><span>${st.placements.length} piece(s)</span><span>yield <b>${sEff.toFixed(1)}%</b></span></div>
+        </div>
+        <div class="sheet-body">${drawStockSVG(st, Object.assign({ editable: true, stockId: st.id, selIdx: sel ? selected.pieceIdx : -1 }, drawOpts))}</div>
+      </div>`;
+        });
+      } else {
+        groups.forEach((g, gi) => {
+          const st = g.stock;
+          const used = st.placements.reduce((a, p) => a + p.w * p.h, 0);
+          const sEff = used / (st.w * st.len) * 100;
+          html += `<div class="sheet-card">
+        <div class="sheet-head">
+          <div class="t"><span class="badge">LAYOUT ${ID(gi)}</span> <span class="rep">${g.rep}×</span></div>
+          <div class="meta"><span>stock <b>${fmt(st.len)} × ${fmt(st.w)}</b> ${uLabel()}</span><span>${st.placements.length} piece(s)</span><span>yield <b>${sEff.toFixed(1)}%</b></span></div>
+        </div>
+        <div class="sheet-body">${drawStockSVG(st, Object.assign({ editable: false }, drawOpts))}</div>
+      </div>`;
+        });
+      }
+      html += `</div>`;
+      html += cutListPanel(parts.filter(p => (p.label != null && String(p.label).trim() !== '') || +p.w > 0 || +p.h > 0));
+      document.getElementById('resultArea').innerHTML = html;
+    }
+
+    /* ---------------- cut lists ---------------- */
+    function cutListLinear(items) {
+      if (!items.length) return '';
+      const rows = items.map(p => `<tr>
+    <td class="name"><span class="swatch" style="background:${p.color}"></span>${esc(p.label) || '—'}</td>
+    <td>${fmt(p.len)} ${uLabel()}</td><td>${p.qty}</td>
+    <td>${fmt(p.len * p.qty)} ${uLabel()}</td></tr>`).join('');
+      return `<div class="cutlist cutlist-bottom"><div class="card"><div class="card-h"><h2>Cut List</h2></div>
+    <div class="card-b"><table><thead><tr><th>Piece</th><th>Length</th><th>Qty</th><th>Total length</th></tr></thead>
+    <tbody>${rows}</tbody></table></div></div></div>`;
+    }
+    function cutListPanel(items) {
+      if (!items.length) return '';
+      const num0 = v => { const x = parseFloat(v); return isNaN(x) ? 0 : x; };
+      // Only show the Profile column when at least one piece maps to an image,
+      // so the generic optimizer (parts with no product) stays unchanged.
+      const hasImg = items.some(p => cladProductImage(p.product));
+      const rows = items.map(p => {
+        const w = num0(p.w), h = num0(p.h), q = Math.max(0, Math.floor(num0(p.qty)));
+        const ok = w > 0 && h > 0;
+        const size = ok ? `${fmt(w)} × ${fmt(h)} ${uLabel()}` : `<span class="needsize">needs width &amp; length</span>`;
+        const area = ok ? `${((w * h * Math.max(q, 1)) / 1e6).toFixed(3)} m²` : '—';
+        const img = cladProductImage(p.product);
+        const imgCell = hasImg
+          ? `<td class="profile-cell">${img ? `<img class="profile-img" src="${esc(img)}" alt="${esc(p.product || '')}">` : ''}</td>`
+          : '';
+        return `<tr${ok ? '' : ' class="incomplete"'}>
+      ${imgCell}<td class="name"><span class="swatch" style="background:${p.color || '#cccccc'}"></span>${esc(p.label) || '—'}${p.tapered ? ` <span class="tpill">↗ taper +${fmt(num0(p.taperAdd))}</span>` : ''}</td>
+      <td>${size}</td><td>${q || '—'}</td>
+      <td>${area}</td></tr>`;
+      }).join('');
+      return `<div class="cutlist cutlist-bottom"><div class="card"><div class="card-h"><h2>Cut List</h2></div>
+    <div class="card-b"><table><thead><tr>${hasImg ? '<th>Profile</th>' : ''}<th>Piece</th><th>Size (incl. taper)</th><th>Qty</th><th>Total area</th></tr></thead>
+    <tbody>${rows}</tbody></table></div></div></div>`;
+    }
+
+    /* ---------------- svg utils ---------------- */
+    function hatchDef() {
+      return `<defs><pattern id="hatch" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+    <rect width="7" height="7" fill="#ece6d8"/><line x1="0" y1="0" x2="0" y2="7" stroke="#c7b89c" stroke-width="3"/></pattern></defs>`;
+    }
+    function textColor(hex) {
+      const c = hex.replace('#', '');
+      const r = parseInt(c.substr(0, 2), 16), g = parseInt(c.substr(2, 2), 16), b = parseInt(c.substr(4, 2), 16);
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b);
+      return lum > 150 ? '#191510' : '#ffffff';
+    }
+
+    /* ---------------- samples ---------------- */
+    /* ---------------- Factor Table (girth reference) ---------------- */
+    let factorCols = [], factorRowLabels = [], factorData = [];
+    function factorSeed() {
+      factorCols = ['INTERLOCKING', 'NAIL-STRIP 25MM', 'NAIL STRIP 38mm', 'STANDING SEAM 25mm', 'STANDING SEAM 38mm', 'SNAP LOCK 25mm', 'SNAP LOCK 38mm'];
+      factorRowLabels = ['STANDARD cover', 'STANDARD PAN', 'D.Female - pan', 'D.Male - pan', 'D.Female - cover', 'D.Male - cover'];
+      factorData = [
+        ['100', '105', '135', '70', '95', '73', '110'],
+        ['', '110', '140', '74', '100', '', ''],
+        ['pan + 130', '107', '157', '90', '110', '116', '116'],
+        ['pan + express x 2 + 60', '110', '110', '66', '92', '50', '80'],
+        ['', '97', '147', '80', '100', '140', ''],
+        ['', '', '', '', '', '', ''],
+      ];
+    }
+    function resetFactor() { factorSeed(); renderFactorTable(); factorMsg('Reset to the default factor table.', true); }
+    function factorMsg(text, ok) {
+      const el = document.getElementById('factorMsg'); if (!el) return;
+      el.textContent = text;
+      el.className = 'import-msg show ' + (ok ? 'ok' : 'err');
+      clearTimeout(window._fm);
+      window._fm = setTimeout(() => { el.className = 'import-msg'; }, 7000);
+    }
+    function renderFactorTable() {
+      const t = document.getElementById('factorTable'); if (!t) return;
+      const head = `<thead><tr><th></th>${factorCols.map((c, ci) =>
+        `<th><input value="${esc(c)}" oninput="updFactorCol(${ci},this.value)" style="font-weight:700"></th>`).join('')}
+      <th class="delcell"></th></tr></thead>`;
+      const body = factorRowLabels.map((rl, ri) => `<tr>
+    <td><input value="${esc(rl)}" oninput="updFactorRowLabel(${ri},this.value)" style="font-weight:700"></td>
+    ${factorCols.map((c, ci) => `<td><input value="${esc((factorData[ri] && factorData[ri][ci]) || '')}" oninput="updFactor(${ri},${ci},this.value)"></td>`).join('')}
+    <td class="delcell"><button class="del" onclick="delFactorRow(${ri})" title="Remove row">×</button></td>
+  </tr>`).join('');
+      t.innerHTML = head + `<tbody>${body}</tbody>`;
+    }
+    function updFactor(r, c, val) { if (!factorData[r]) factorData[r] = []; factorData[r][c] = val; }
+    function updFactorCol(c, val) { factorCols[c] = val; }
+    function updFactorRowLabel(r, val) { factorRowLabels[r] = val; }
+    function addFactorRow() { factorRowLabels.push(''); factorData.push(factorCols.map(() => '')); renderFactorTable(); }
+    function delFactorRow(r) { factorRowLabels.splice(r, 1); factorData.splice(r, 1); renderFactorTable(); }
+    function addFactorCol() { factorCols.push(''); factorData.forEach(row => row.push('')); renderFactorTable(); }
+    function onFactorFile(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      const reader = new FileReader();
+      if (name.endsWith('.csv')) {
+        reader.onload = e => { try { factorImportRows(parseCSV(e.target.result)); } catch (err) { factorMsg('Could not read CSV — ' + err.message, false); } };
+        reader.readAsText(file);
+      } else {
+        if (typeof XLSX === 'undefined') { factorMsg('Excel reader unavailable offline. Save as .csv and upload that.', false); ev.target.value = ''; return; }
+        reader.onload = e => {
+          try {
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            factorImportRows(XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false, defval: '' }));
+          } catch (err) { factorMsg('Could not read that file — ' + err.message, false); }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+      ev.target.value = '';
+    }
+    function factorImportRows(rows) {
+      rows = (rows || []).map(r => r.map(c => String(c == null ? '' : c).trim())).filter(r => r.some(c => c !== ''));
+      if (!rows.length) { factorMsg('That file looks empty.', false); return; }
+      // first non-empty row = header (profiles), first column = row labels
+      const header = rows[0];
+      factorCols = header.slice(1).map(c => c);
+      // trim trailing empty columns
+      while (factorCols.length && factorCols[factorCols.length - 1] === '') factorCols.pop();
+      factorRowLabels = []; factorData = [];
+      rows.slice(1).forEach(r => {
+        if (r.every(c => c === '')) return;
+        factorRowLabels.push(r[0] || '');
+        factorData.push(factorCols.map((_, ci) => r[ci + 1] != null ? r[ci + 1] : ''));
+      });
+      renderFactorTable();
+      switchView('factor');
+      factorMsg(`Loaded ${factorRowLabels.length} row(s) × ${factorCols.length} profile(s).`, true);
+    }
+
+    /* ---------------- Clad Order Form ---------------- */
+    let cladRows = [];
+    let cladColorVal = '';
+    let cladId = 0;
+    const CLAD_TYPE = ['Standard', 'Double Male', 'Double Female', 'Single Male', 'Single Female', 'Tapered', 'Custom'];
+    const CLAD_FOLD = ['No Fold', 'Stop End', 'Squash Fold', 'Hook Fold', 'Fold back'];
+    const CLAD_CORNER = ['Standard', 'External', 'Internal'];
+    const CLAD_PRODUCTS = ['25MM INTERLOCKING', '25MM NAIL STRIP', '38MM NAIL STRIP', '25MM SNAP LOCK', '38MM SNAP LOCK', '25MM STANDING SEAM', '38MM STANDING SEAM'];
+    // Profile image shown next to each piece on the printed cut-list / PDF.
+    // Keyed by profile FAMILY, so a 25mm and a 38mm piece of the same family
+    // share one image (e.g. "25MM NAIL STRIP" and "38MM NAIL STRIP" → the same
+    // nail-strip picture). Drop the four files into /public/images with exactly
+    // these names. To give a size its own image, split the family entry into two
+    // keyed by the normalised profile (e.g. nail25 / nail38) and switch
+    // cladProductImage() to look up by normProfile(product) first.
+    const CLAD_PRODUCT_IMAGES = {
+      interlock: '/images/clad-interlocking.png',
+      nail: '/images/clad-nail-strip.png',
+      snap: '/images/clad-snap-lock.png',
+      standing: '/images/clad-standing-seam.png',
+    };
+    // Product name → image URL ('' when there's no image for the product).
+    // profileFam(normProfile(...)) collapses "25MM NAIL STRIP" → "nail".
+    function cladProductImage(product) {
+      const fam = profileFam(normProfile(product));
+      return (fam && CLAD_PRODUCT_IMAGES[fam]) || '';
+    }
+    const CLAD_LAY = ['', 'L-R', 'R-L'];
+    function cladFoldVal(v) { const x = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(x) ? 0 : x; }
+    function cladStopEnd(product) {
+      const p = String(product || '').toLowerCase();
+      if (p.includes('interlock')) return 17;            // interlocking stop end → 17
+      if (/25\s*mm/.test(p)) return 25;
+      if (/38\s*mm/.test(p)) return 35;
+      return null;
+    }
+    // --- Factor-table width lookup ---
+    function factorColIndex(product) {
+      const p = String(product || '').toLowerCase();
+      const has25 = /25\s*mm/.test(p), has38 = /38\s*mm/.test(p);
+      const fam = p.includes('interlock') ? 'interlock' : p.includes('nail') ? 'nail' : p.includes('standing') ? 'standing' : p.includes('snap') ? 'snap' : null;
+      if (!fam) return -1;
+      for (let i = 0; i < factorCols.length; i++) {
+        const c = String(factorCols[i]).toLowerCase();
+        const cfam = c.includes('interlock') ? 'interlock' : c.includes('nail') ? 'nail' : c.includes('standing') ? 'standing' : c.includes('snap') ? 'snap' : null;
+        if (cfam !== fam) continue;
+        if (fam === 'interlock') return i;                 // interlocking is a single column
+        const c25 = /25\s*mm/.test(c), c38 = /38\s*mm/.test(c);
+        if (c25 && has25) return i;
+        if (c38 && has38) return i;
+      }
+      return -1;
+    }
+    function factorRowIndex(type, basis) {                // basis: 'pan' | 'cover'
+      const t = String(type || '').toLowerCase();
+      const dbl = t.includes('double');
+      const wantFemale = dbl && t.includes('female');
+      const wantMale = dbl && t.includes('male') && !t.includes('female');
+      for (let i = 0; i < factorRowLabels.length; i++) {
+        const l = String(factorRowLabels[i]).toLowerCase();
+        if (basis === 'pan' && !l.includes('pan')) continue;
+        if (basis === 'cover' && !l.includes('cover')) continue;
+        const lFemale = l.includes('female'), lMale = l.includes('male') && !l.includes('female'), lStd = l.includes('standard');
+        if (wantFemale) { if (lFemale) return i; }
+        else if (wantMale) { if (lMale) return i; }
+        else { if (lStd) return i; }
+      }
+      return -1;
+    }
+    // parse a factor cell → {mode:'add'|'abs', value}. Handles numbers, ranges, "pan + N", "express x M + N".
+    function parseFactorCell(raw, panV, coverV, expressV) {
+      let s = String(raw == null ? '' : raw).trim().toLowerCase();
+      if (!s) return null;
+      if (s.includes('express')) {
+        const mul = s.match(/[x*]\s*([0-9.]+)/); const add = s.match(/\+\s*([0-9.]+)/);
+        const m = mul ? parseFloat(mul[1]) : 1, a = add ? parseFloat(add[1]) : 0;
+        return { mode: 'add', value: expressV * m + a };      // basis (pan/cover) + express*m + a
+      }
+      if (/pan|cover/.test(s)) {
+        const add = s.match(/\+\s*([0-9.]+)/);
+        return { mode: 'add', value: add ? parseFloat(add[1]) : 0 };
+      }
+      const range = s.match(/^([0-9.]+)\s*-\s*([0-9.]+)$/);
+      if (range) return { mode: 'add', value: parseFloat(range[1]) };   // range → lower bound
+      const n = parseFloat(s.replace(/[^0-9.\-]/g, ''));
+      return isNaN(n) ? null : { mode: 'add', value: n };
+    }
+    // Width = Pan/Cover + factor.
+    //  Standard       → Cover basis, STANDARD cover row
+    //  Double Female  → Pan basis (fallback cover), matching female row
+    //  Double Male    → same factor whether Pan or Cover entered (always the D.Male-pan factor);
+    //                   interlocking stays special via its "pan + express x 2 + 60" cell.
+    // Flat Width for one Type, read from the Factor Table.
+    function cladWidthFor(r, typeStr) {
+      const coverV = cladFoldVal(r.cover), panV = cladFoldVal(r.pan), expressV = cladFoldVal(r.express);
+      const t = String(typeStr || '').toLowerCase();
+      const isDouble = t.includes('double');
+      const isMale = isDouble && t.includes('male') && !t.includes('female');
+      let basis, lookupBasis;
+      if (isMale) {
+        basis = panV > 0 ? 'pan' : (coverV > 0 ? 'cover' : null);   // whichever entered
+        lookupBasis = 'pan';                                     // factor always from D.Male-pan
+      } else if (isDouble) {
+        basis = panV > 0 ? 'pan' : (coverV > 0 ? 'cover' : null);    // double female → pan, fallback cover
+        lookupBasis = basis;
+      } else {
+        basis = coverV > 0 ? 'cover' : (panV > 0 ? 'pan' : null);    // standard → cover, fallback pan
+        lookupBasis = basis;
+      }
+      if (!basis) return null;
+      const basisVal = basis === 'cover' ? coverV : panV;
+      if (!(basisVal > 0)) return null;
+      const ci = factorColIndex(r.product); if (ci < 0) return null;
+      const ri = factorRowIndex(typeStr, lookupBasis); if (ri < 0) return null;
+      const fv = parseFactorCell((factorData[ri] || [])[ci], panV, coverV, expressV);
+      if (!fv) return null;
+      return fv.mode === 'abs' ? fv.value : basisVal + fv.value;
+    }
+    // Width = the HIGHER of the selected Type's factor and the plain Standard
+    // cover factor. The Type (Double Male/Female, etc.) is billed as its own
+    // accessory line, so it must never shrink the base panel below standard.
+    function cladWidth(r) {
+      const cands = [cladWidthFor(r, r.type), cladWidthFor(r, 'Standard')]
+        .filter(v => v != null && v > 0);
+      return cands.length ? Math.max(...cands) : null;
+    }
+
+    /* ---------------- Code sheet (Client Code lookup) ----------------
+       Upload an Excel/CSV mapping Product (profile) + Cover + Colour + Material
+       → Code. The Client Code column then auto-fills per row: the row's cover is
+       rounded UP to the next cover bracket in the sheet for the matching profile
+       (and the order colour/material, when those columns exist). */
+    let codeRows = [];
+    let cladMaterialVal = '';
+    // Material → available colours (mirrors the flashing configurator). The
+    // Colour dropdown only lists colours for the chosen material.
+    const CLAD_MATERIAL_COLOURS = {
+      'Colorbond': ['Basalt', 'Bluegum', 'Classic Cream', 'Cottage Green', 'Deep Ocean', 'Dover White', 'Dune', 'Evening Haze', 'Gully', 'Ironstone', 'Jasper', 'Manor Red', 'Monument', 'Night Sky', 'Pale Eucalypt', 'Paperbark', 'Shale Grey', 'Southerly', 'Surfmist', 'Wallaby', 'Windspray', 'Woodland Grey'],
+      'Matt Colorbond': ['Basalt', 'Bluegum', 'Dune', 'Monument', 'Shale Grey', 'Surfmist'],
+      'Ultra Colorbond': ['Dune', 'Monument', 'Shale Grey', 'Surfmist', 'Wallaby', 'Windspray', 'Woodland Grey'],
+      'COPPER': ['COPPER'],
+      'ZINCALUME': ['ZINCALUME'],
+    };
+    function fillCladMaterials() {
+      const ms = document.getElementById('cladMaterial'); if (!ms) return;
+      const mats = Object.keys(CLAD_MATERIAL_COLOURS);
+      ms.innerHTML = '<option value="">Select material…</option>'
+        + mats.map(m => `<option${m === cladMaterialVal ? ' selected' : ''}>${esc(m)}</option>`).join('');
+      fillCladColours();
+    }
+    function fillCladColours() {
+      const cs = document.getElementById('cladColor'); if (!cs) return;
+      const cols = cladMaterialVal ? (CLAD_MATERIAL_COLOURS[cladMaterialVal] || []) : [];
+      if (cladColorVal && !cols.some(c => c.toLowerCase() === cladColorVal.toLowerCase())) cladColorVal = '';
+      cs.disabled = !cols.length;
+      cs.innerHTML = '<option value="">' + (cols.length ? 'Select colour…' : '— pick material first —') + '</option>'
+        + cols.map(c => `<option${c.toLowerCase() === (cladColorVal || '').toLowerCase() ? ' selected' : ''}>${esc(c)}</option>`).join('');
+    }
+    function onCladMaterial(v) { cladMaterialVal = v; saveCladPrefs(); fillCladColours(); renderCladTable(); markCladMatColour(); }
+    function saveCladPrefs() {
+      try { localStorage.setItem('cutopt_matColour', JSON.stringify({ material: cladMaterialVal, colour: cladColorVal })); } catch (e) { }
+    }
+    // Material + Colour are MANDATORY. Paint a red border on whichever is empty
+    // (called on every change so the warning clears the moment it's fixed).
+    function markCladMatColour() {
+      const ms = document.getElementById('cladMaterial');
+      const cs = document.getElementById('cladColor');
+      if (ms) ms.style.borderColor = cladMaterialVal ? '' : '#c0392b';
+      if (cs) cs.style.borderColor = cladColorVal ? '' : '#c0392b';
+    }
+    // Gate for Build / Add-to-cart: both must be chosen first.
+    function requireCladMatColour() {
+      markCladMatColour();
+      if (!cladMaterialVal || !cladColorVal) {
+        cladMsg('Select a Material and a Colour / finish first — both are required.', false);
+        return false;
+      }
+      return true;
+    }
+    // Per-row gate: every row that has ANY data must carry Product Name, Cover
+    // AND Length. A completely blank row is ignored (so a spare empty row at the
+    // bottom doesn't block). Returns true when all rows are valid.
+    function requireCladRows() {
+      const num = v => { const x = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(x) ? 0 : x; };
+      const hasData = r => String(r.product || '').trim() || num(r.cover) || num(r.length)
+        || num(r.width) || num(r.tlength) || num(r.pan) || num(r.express);
+      const problems = [];
+      cladRows.forEach((r, i) => {
+        if (!hasData(r)) return;
+        const miss = [];
+        if (!String(r.product || '').trim()) miss.push('Product Name');
+        if (!(num(r.cover) > 0)) miss.push('Cover');
+        if (!(num(r.length) > 0)) miss.push('Length');
+        if (miss.length) problems.push('Row ' + (i + 1) + ' — ' + miss.join(', '));
+      });
+      if (problems.length) {
+        cladMsg('Product Name, Cover and Length are required on every row. Missing: ' + problems.join('; ') + '.', false);
+        return false;
+      }
+      return true;
+    }
+    // Restore a previously-uploaded code sheet + material/colour on load so the
+    // form keeps working across page reloads (the optimizer iframe reloads on
+    // every navigation back to it).
+    function loadCladPersisted() {
+      try {
+        const cr = JSON.parse(localStorage.getItem('cutopt_codeRows') || '[]');
+        if (Array.isArray(cr)) codeRows = cr;
+      } catch (e) { }
+      try {
+        const mc = JSON.parse(localStorage.getItem('cutopt_matColour') || '{}');
+        if (mc && typeof mc === 'object') {
+          if (mc.material) cladMaterialVal = mc.material;
+          if (mc.colour) cladColorVal = mc.colour;
+        }
+      } catch (e) { }
+      // Restore the accessory code map so codes work immediately on reload,
+      // before the host app re-pushes the fresh DB rows.
+      try {
+        const ac = JSON.parse(localStorage.getItem('cutopt_accessories') || '{}');
+        if (ac && typeof ac === 'object') cladAccessoryMap = ac;
+      } catch (e) { }
+    }
+    // Normalise a product/profile name to family+size so "25MM SNAP LOCK",
+    // "Snaplock 25mm rib" and "SNAP LOCK 25mm" all match.
+    function normProfile(s) {
+      const p = String(s || '').toLowerCase();
+      // Family from words OR common SKU prefixes: SL=snap, NS=nail, SS=standing
+      // seam, IL/INT=interlock (e.g. a code sheet whose product column is "SL25").
+      const fam =
+        (p.includes('interlock') || /\b(?:il|int)\d/.test(p)) ? 'interlock'
+          : (p.includes('nail') || /\bns\d/.test(p)) ? 'nail'
+            : (p.includes('standing') || p.includes('seam') || /\bss\d/.test(p)) ? 'standing'
+              : (p.includes('snap') || p.includes('snaplock') || /\bsl\d/.test(p)) ? 'snap' : '';
+      if (!fam) return '';
+      if (fam === 'interlock') return 'interlock';   // interlocking is size-agnostic
+      // Size = 25 or 38 anywhere, as a standalone number ("25", "25mm", "SL25")
+      // but not part of a larger number ("250", "1250").
+      const m = p.match(/(?:^|[^0-9])(25|38)(?:\s*mm)?(?![0-9])/);
+      return fam + (m ? m[1] : '');
+    }
+    // Split a normalized profile into its family ("snap") and size ("25"|"").
+    function profileFam(k) { return String(k || '').replace(/[0-9]/g, ''); }
+    function profileSize(k) { return String(k || '').replace(/[^0-9]/g, ''); }
+    function looseMatch(a, b) {
+      a = String(a || '').toLowerCase().trim(); b = String(b || '').toLowerCase().trim();
+      if (!a || !b) return false;
+      return a.includes(b) || b.includes(a);
+    }
+    // Canonical material bucket so "Ultra Colorbond" matches DB "Ultra",
+    // "Matt Colorbond" matches "Matt Colorbond" (avoids Matt↔Colorbond false
+    // matches a loose substring test would make).
+    function normMaterial(s) {
+      const p = String(s || '').toLowerCase();
+      if (p.includes('matt')) return 'matt';
+      if (p.includes('ultra')) return 'ultra';
+      if (p.includes('galv')) return 'galv';
+      if (p.includes('zinc')) return 'zinc';
+      if (p.includes('colorbond') || p.includes('colourbond')) return 'colorbond';
+      return p.trim();
+    }
+    // Size (25 | 38 | '') encoded in a panel CODE such as "CB38RSS21" → "38".
+    // Used as a fallback when the code sheet's product/rib text carries no size,
+    // so a 38mm code never auto-fills a 25mm row (and vice-versa). The [^0-9]
+    // before and (?![0-9]) after keep it from matching a "25"/"38" buried inside
+    // a longer number (e.g. "250", "1380", or the trailing "21" in CB38RSS21).
+    function codeSize(code) {
+      const m = String(code || '').match(/(?:^|[^0-9])(25|38)(?![0-9])/);
+      return m ? m[1] : '';
+    }
+    // Best-matching code/price entry (DB panels OR uploaded sheet) for a row:
+    // same profile, same material, cover rounded UP to the next bracket.
+    function cladPanelFor(r) {
+      if (!codeRows.length) return null;
+      const key = normProfile(r.product);
+      if (!key) return null;
+      const cover = cladFoldVal(r.cover);
+      const fam = profileFam(key), size = profileSize(key);
+      // A candidate's size comes from its product/rib text, or — when that's
+      // size-less — from the size embedded in its code. This is what stops a
+      // "STANDING SEAM" panel mapped to CB38RSS21 from being read as size-less
+      // and grabbed by a 25mm row.
+      const candSize = cr => profileSize(normProfile(cr.product)) || codeSize(cr.code);
+      // Exact: same family AND same size (size read from text or code).
+      let cands = codeRows.filter(cr => {
+        const cp = normProfile(cr.product);
+        if (!cp || profileFam(cp) !== fam) return false;
+        return candSize(cr) === size;
+      });
+      if (!cands.length) {
+        // Fall back to the same family only when a side genuinely carries no
+        // size — e.g. the code sheet lists "Snap Lock" (no 25/38) with a
+        // size-less code. Never cross-match different sizes (25 vs 38).
+        cands = codeRows.filter(cr => {
+          const cp = normProfile(cr.product);
+          if (!cp || profileFam(cp) !== fam) return false;
+          const cs = candSize(cr);
+          return !cs || !size || cs === size;
+        });
+      }
+      if (!cands.length) return null;
+      if (cladMaterialVal && cands.some(cr => cr.material)) {
+        const m = normMaterial(cladMaterialVal);
+        const f = cands.filter(cr => !cr.material || normMaterial(cr.material) === m);
+        if (f.length) cands = f;
+      }
+      if (cladColorVal && cands.some(cr => cr.colour)) {
+        const f = cands.filter(cr => !cr.colour || looseMatch(cr.colour, cladColorVal));
+        if (f.length) cands = f;
+      }
+      // Round cover UP to the next available bracket; if none is higher, take the largest.
+      const ge = cands.filter(cr => cladFoldVal(cr.cover) >= cover)
+        .sort((a, b) => cladFoldVal(a.cover) - cladFoldVal(b.cover));
+      return ge[0] || cands.slice().sort((a, b) => cladFoldVal(b.cover) - cladFoldVal(a.cover))[0] || null;
+    }
+    // Colour → SKU code (mirrors ProductConfigurator's COLOUR_CODES). The DB
+    // panel SKU is colour-agnostic (or carries a default colour); we strip any
+    // trailing colour code and re-append the one for the SELECTED colour, so
+    // "25mm Snap Lock + Evening Haze" → ...-EH (not the stored -BA).
+    const CLAD_COLOUR_CODES = {
+      'Basalt': 'BA', 'Classic Cream': 'CC', 'Cottage Green': 'CG', 'Cove': 'CO',
+      'Deep Ocean': 'DO', 'Dover White': 'DW', 'Dune': 'DU', 'Evening Haze': 'EH',
+      'Gully': 'GU', 'Ironstone': 'IR', 'Jasper': 'JA', 'Mangrove': 'MG',
+      'Manor Red': 'MR', 'Monument': 'MO', 'Night Sky': 'NS', 'Pale Eucalypt': 'PE',
+      'Paperbark': 'PB', 'Shale Grey': 'SG', 'Southerly': 'SO', 'Surfmist': 'SU',
+      'Terrain': 'TE', 'Wallaby': 'WB', 'Windspray': 'WS', 'Woodland Grey': 'WG',
+      'Bluegum': 'BG', 'Galvanised': 'GAL', 'Zinc': 'ZIN', 'Zincalume': 'ZIN',
+    };
+    function cladColourCode(colour) {
+      return CLAD_COLOUR_CODES[colour] || (String(colour || '').slice(0, 2).toUpperCase());
+    }
+    function rebuildCladSku(sku, material, colour) {
+      if (!sku) return sku;
+      const m = String(material || '').toLowerCase();
+      const base = String(sku).replace(/-[A-Za-z]{1,4}$/, '');   // drop any stored colour code
+      // Bare metals: colour IS the material — leave the SKU without a colour suffix.
+      if (m.includes('galv') || m.includes('zinc')) return base;
+      if (!colour) return base;
+      return base + '-' + cladColourCode(colour);
+    }
+    function cladCode(r) {
+      const p = cladPanelFor(r);
+      if (!p) return null;
+      return rebuildCladSku(p.code, cladMaterialVal, cladColorVal);
+    }
+    // Receive cladding panels from the host app (DB) and use them as the code/
+    // price source — same shape the upload produces, plus a price.
+    function applyCladdingPanels(panels) {
+      codeRows = (panels || []).map(p => ({
+        product: ((p.rib || '') + ' ' + (p.product || '')).trim(),
+        cover: String(p.cover != null ? p.cover : ''),
+        colour: '',
+        material: p.material || '',
+        code: p.sku || '',
+        price: (p.basePrice != null ? p.basePrice : (p.price != null ? p.price : null)),
+      })).filter(cr => cr.code && cr.product);
+      try { localStorage.setItem('cutopt_codeRows', JSON.stringify(codeRows)); } catch (e) { }
+      cladRows.forEach(r => { r.codeAuto = true; });
+      renderCladTable();
+      cladMsg('Loaded ' + codeRows.length + ' cladding code(s) from the database.', codeRows.length > 0);
+    }
+    // Only admins may persist an uploaded code sheet. The host tells us via the
+    // codesheet message; until then the Upload Code Sheet button stays hidden.
+    var CAN_SAVE_CODES = false;
+    function applyCodeSheetMsg(d) {
+      CAN_SAVE_CODES = !!d.canSave;
+      const btn = document.getElementById('codeUploadBtn');
+      if (btn) btn.style.display = CAN_SAVE_CODES ? '' : 'none';
+      // Merge the admin-saved DB rows into the lookup so Client Codes auto-fill
+      // for everyone, then re-derive any auto-mode rows.
+      if (Array.isArray(d.rows) && d.rows.length) {
+        applyCodeRows(d.rows);
+        renderCladTable();
+      }
+    }
+    window.addEventListener('message', function (e) {
+      const d = e.data;
+      if (d && d.type === 'metfold-cladding-panels' && Array.isArray(d.panels)) applyCladdingPanels(d.panels);
+      if (d && d.type === 'metfold-cladding-accessories' && Array.isArray(d.accessories)) applyCladAccessories(d.accessories);
+      if (d && d.type === 'metfold-cladding-codesheet') applyCodeSheetMsg(d);
+      if (d && d.type === 'metfold-cladding-factortable') applyFactorTableMsg(d);
+      if (d && d.type === 'metfold-cut-factortable-saved') factorSaveResult(d);
+    });
+    // Replace the factor table with the saved DB version (latest). Ignore an
+    // empty/absent payload so the built-in defaults survive when nothing's saved.
+    function applyFactorTableMsg(d) {
+      const v = d.table;
+      if (!v || !Array.isArray(v.cols) || !Array.isArray(v.rowLabels) || !v.cols.length) return;
+      factorCols = v.cols.slice();
+      factorRowLabels = v.rowLabels.slice();
+      factorData = (v.rowLabels || []).map((_, ri) =>
+        factorCols.map((__, ci) => (v.data && v.data[ri] && v.data[ri][ci] != null) ? String(v.data[ri][ci]) : ''));
+      renderFactorTable();
+      if (v.changedByName) {
+        factorMsg('Loaded the saved factor table (last edited by ' + v.changedByName + ').', true);
+      }
+    }
+    // Ask the host app to persist the current factor table. It records who saved
+    // it + when for the admin change history, then echoes the result back.
+    function saveFactorToDb() {
+      const btn = document.getElementById('factorSaveBtn');
+      if (btn) btn.disabled = true;
+      try {
+        window.parent.postMessage({
+          type: 'metfold-cut-factortable-save',
+          table: { cols: factorCols, rowLabels: factorRowLabels, data: factorData },
+        }, '*');
+        factorMsg('Saving the factor table…', true);
+      } catch (e) {
+        if (btn) btn.disabled = false;
+        factorMsg('Could not save — ' + (e && e.message || 'unknown error'), false);
+      }
+    }
+    function factorSaveResult(d) {
+      const btn = document.getElementById('factorSaveBtn');
+      if (btn) btn.disabled = false;
+      if (d.ok) factorMsg('Saved. ' + (d.summary || 'The admin can see this change in the history.'), true);
+      else factorMsg('Save failed — ' + (d.message || 'please try again.'), false);
+    }
+    function onCodeFile(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      const reader = new FileReader();
+      if (name.endsWith('.csv')) {
+        reader.onload = e => { try { codeImportRows(parseCSV(e.target.result)); } catch (err) { cladMsg('Could not read CSV — ' + err.message, false); } };
+        reader.readAsText(file);
+      } else {
+        if (typeof XLSX === 'undefined') { cladMsg('Excel reader unavailable offline. Save as .csv and upload that.', false); ev.target.value = ''; return; }
+        reader.onload = e => {
+          try {
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            codeImportRows(XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false, defval: '' }));
+          } catch (err) { cladMsg('Could not read that file — ' + err.message, false); }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+      ev.target.value = '';
+    }
+    function codeImportRows(rows) {
+      rows = (rows || []).map(r => r.map(c => String(c == null ? '' : c).trim())).filter(r => r.some(c => c !== ''));
+      if (!rows.length) { cladMsg('That code sheet looks empty.', false); return; }
+      const hdr = rows[0].map(h => String(h).toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const find = (...names) => hdr.findIndex(h => names.some(n => h.includes(n)));
+      const iProd = find('product', 'profile', 'rib', 'name', 'description');
+      const iCover = find('cover', 'girth');
+      const iColour = find('colour', 'color', 'finish');
+      const iMaterial = find('material', 'substrate', 'mat');
+      const iCode = find('code', 'sku', 'itemcode', 'itemnumber', 'item', 'number');
+      const iPrice = find('baseprice', 'price', 'rate', 'unitprice', 'perlm', 'perm', 'cost');
+      if (iProd < 0 || iCode < 0) {
+        cladMsg('Code sheet needs at least a Product (or Profile) column and a Code column.', false);
+        return;
+      }
+      const parsePrice = (v) => {
+        const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, ''));
+        return Number.isNaN(n) ? null : n;
+      };
+      const incoming = rows.slice(1)
+        .filter(r => r.some(c => c !== ''))
+        .map(r => ({
+          product: r[iProd] || '',
+          cover: iCover >= 0 ? (r[iCover] || '') : '',
+          colour: iColour >= 0 ? (r[iColour] || '') : '',
+          material: iMaterial >= 0 ? (r[iMaterial] || '') : '',
+          code: r[iCode] || '',
+          price: iPrice >= 0 ? parsePrice(r[iPrice]) : null,
+        }))
+        .filter(cr => cr.code && cr.product);
+      const { added, updated, unchanged } = applyCodeRows(incoming);
+      // Re-derive codes only for order rows still in auto mode — any Client Code
+      // the user typed by hand (codeAuto === false) is left exactly as it was.
+      renderCladTable();
+      // Persist to the database (admin only) so every branch user picks the codes
+      // up. The host enforces the permission; we only emit when it told us we can.
+      if (CAN_SAVE_CODES) saveCodeRows(incoming);
+      const priced = codeRows.filter(cr => cr.price != null).length;
+      cladMsg(
+        `Merged ${incoming.length} code(s): ${added} added, ${updated} updated, ${unchanged} unchanged`
+        + ` — ${codeRows.length} total (${priced} with a price)`
+        + (iPrice < 0 ? '. No price column in this sheet, so existing prices were kept' : '')
+        + (CAN_SAVE_CODES ? '. Saving to the database…' : '')
+        + '.',
+        codeRows.length > 0
+      );
+    }
+    // Identity of a code row: profile + cover + material + colour (the dimensions
+    // cladPanelFor matches on). Used to merge uploads and DB rows without dupes.
+    function codeRowKey(cr) {
+      return [
+        normProfile(cr.product) || String(cr.product || '').toLowerCase().trim(),
+        cladFoldVal(cr.cover) || String(cr.cover || '').trim(),
+        normMaterial(cr.material || ''),
+        String(cr.colour || '').toLowerCase().trim(),
+      ].join('|');
+    }
+    // MERGE incoming rows into the existing code list (don't wipe it): same
+    // identity → UPDATE its code/price/colour/material; new identity → ADD it;
+    // rows not present → KEEP unchanged. A row with no price leaves an existing
+    // price intact (price stays null only for brand-new rows). Persists to
+    // localStorage so the codes survive the iframe reloading on navigation.
+    function applyCodeRows(incoming) {
+      const byKey = new Map(codeRows.map(cr => [codeRowKey(cr), cr]));
+      let updated = 0, added = 0, unchanged = 0;
+      (incoming || []).forEach(nr => {
+        const ex = byKey.get(codeRowKey(nr));
+        if (ex) {
+          const nextCode = nr.code || ex.code;
+          const nextPrice = nr.price != null ? nr.price : ex.price;   // keep old price if sheet omits it
+          const nextColour = nr.colour || ex.colour;
+          const nextMaterial = nr.material || ex.material;
+          if (nextCode !== ex.code || nextPrice !== ex.price || nextColour !== ex.colour || nextMaterial !== ex.material) {
+            ex.code = nextCode; ex.price = nextPrice; ex.colour = nextColour; ex.material = nextMaterial;
+            updated++;
+          } else {
+            unchanged++;
+          }
+        } else {
+          codeRows.push(nr);
+          byKey.set(codeRowKey(nr), nr);
+          added++;
+        }
+      });
+      try { localStorage.setItem('cutopt_codeRows', JSON.stringify(codeRows)); } catch (e) { }
+      return { added, updated, unchanged };
+    }
+    // Ask the host app to persist these rows to the database. We attach the same
+    // identity key the host upserts on, so re-uploads update rather than duplicate.
+    function saveCodeRows(rows) {
+      try {
+        const payload = (rows || []).map(cr => ({
+          key: codeRowKey(cr),
+          product: cr.product || '',
+          cover: cr.cover != null ? String(cr.cover) : '',
+          colour: cr.colour || '',
+          material: cr.material || '',
+          code: cr.code || '',
+          price: cr.price != null ? cr.price : null,
+        })).filter(r => r.code && r.key);
+        if (payload.length && window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'metfold-cut-codesheet-save', rows: payload }, '*');
+        }
+      } catch (e) { }
+    }
+    // Interlocking only: Express always entered; enter one of Pan/Cover, derive the other.
+    //   Pan entered   → Cover = Pan + Express
+    //   else Cover    → Pan   = Cover - Express
+    function recalcCladIC(r) {
+      if (!String(r.product || '').toLowerCase().includes('interlock')) return;
+      const e = cladFoldVal(r.express);
+      if (!(e > 0)) return;
+      const panStr = String(r.pan || '').trim(), coverStr = String(r.cover || '').trim();
+      if (panStr !== '') r.cover = String(cladFoldVal(r.pan) + e);
+      else if (coverStr !== '') r.pan = String(cladFoldVal(r.cover) - e);
+    }
+    // Fold allowance (mm) for a Top/Bottom selection. Keeps the fold NAME in the
+    // cell (so the dropdown shows it and the accessory lookup works) while still
+    // adding the right allowance to TLength.
+    // Stop End → 17 (interlocking) / 25 (25mm) / 35 (38mm);  Hook Fold / Squash Fold → 20.
+    function foldAllowance(product, fold) {
+      const v = String(fold || '').trim().toLowerCase();
+      if (v === 'stop end') { const se = cladStopEnd(product); return se != null ? se : 0; }
+      if (v === 'hook fold' || v === 'squash fold') return 20;
+      return cladFoldVal(fold);   // a numeric value typed directly, else 0 (No Fold etc.)
+    }
+    function recalcClad() {
+      cladRows.forEach(r => {
+        recalcCladIC(r);
+        if (r.tlAuto !== false) {                                   // auto TLength unless user typed one
+          // TLength mirrors Length — the Top/Bottom folds are billed as their
+          // own accessory lines, so their allowance is NOT added to the panel.
+          const len = cladFoldVal(r.length);
+          r.tlength = len > 0 ? String(len) : '';
+        }
+        if (r.wAuto !== false) {                                    // auto Width from the Factor Table
+          const wv = cladWidth(r);
+          r.width = (wv != null && wv > 0) ? String(Math.round(wv)) : '';
+        }
+        if (r.codeAuto !== false && codeRows.length) {              // auto Client Code from the Code Sheet
+          const cc = cladCode(r);
+          r.code = (cc != null && cc !== '') ? String(cc) : '';
+        }
+      });
+    }
+    // Default Type/Top/Bottom/Corner for a fresh row. These "neutral" values
+    // (Standard / No Fold) add NO accessory line, so a blank row still sends
+    // just the panel — but the dropdowns show a sensible default, not empty.
+    function cladRowDefaults(id) {
+      return { id, product: '', code: '', pan: '', express: '', cover: '', qty: '1', length: '', type: 'Standard', top: 'No Fold', bottom: 'No Fold', corner: 'Standard', lay: '', width: '', tlength: '' };
+    }
+    function cladSeed() {
+      cladId = 0;
+      cladRows = [cladRowDefaults(++cladId)];
+    }
+    function cladSel(id, key, val, opts, blank) {
+      const v = String(val == null ? '' : val).trim();
+      const all = opts.slice();
+      // Leading blank option so the dropdown can sit empty (Type/Top/Bottom/
+      // Corner default to blank — the user picks only when an accessory applies).
+      if (blank && !all.some(o => String(o).trim() === '')) all.unshift('');
+      if (v && !all.some(o => o.toLowerCase() === v.toLowerCase())) all.unshift(v); // keep any imported value
+      const cls = v ? ' class="has-val"' : '';
+      return `<select${cls} onchange="this.classList.toggle('has-val', this.value!==''); updClad(${id},'${key}',this.value)">` +
+        all.map(o => `<option${o.toLowerCase() === v.toLowerCase() ? ' selected' : ''}>${esc(o)}</option>`).join('') + `</select>`;
+    }
+    function cladTxt(id, key, val) {
+      const numeric = ['cover', 'qty', 'length', 'width', 'tlength', 'pan', 'express'].includes(key);
+      const ph = (key === 'width' || key === 'tlength') ? 'auto' : '';
+      // No onchange re-render — updClad → liveCladRow refreshes Width/TLength/
+      // Code in place on every keystroke, so a full rebuild (which would steal
+      // focus when tabbing between cells) isn't needed.
+      return `<input id="cladf_${key}_${id}" type="${numeric ? 'number' : 'text'}" value="${esc(val)}" placeholder="${ph}" oninput="updClad(${id},'${key}',this.value)">`;
+    }
+    function renderCladTable() {
+      recalcClad();
+      const t = document.getElementById('cladTable'); if (!t) return;
+      const head = `<thead><tr>
+    <th></th><th>Product Name</th><th>Client Code</th><th>PAN</th><th>Express</th><th>Cover</th><th>Qty</th><th>Length</th>
+    <th>Type</th><th>Top</th><th>Bottom</th><th>Corner</th><th>Lay</th><th>Width</th><th>TLength</th><th></th>
+  </tr></thead>`;
+      const body = cladRows.map((r, i) => `<tr>
+    <td class="rownum">${i + 1}</td>
+    <td>${cladSel(r.id, 'product', r.product, CLAD_PRODUCTS, true)}</td>
+    <td>${cladTxt(r.id, 'code', r.code)}</td>
+    <td>${cladTxt(r.id, 'pan', r.pan)}</td>
+    <td>${cladTxt(r.id, 'express', r.express)}</td>
+    <td>${cladTxt(r.id, 'cover', r.cover)}</td>
+    <td>${cladTxt(r.id, 'qty', r.qty)}</td>
+    <td>${cladTxt(r.id, 'length', r.length)}</td>
+    <td>${cladSel(r.id, 'type', r.type, CLAD_TYPE, true)}</td>
+    <td>${cladSel(r.id, 'top', r.top, CLAD_FOLD, true)}</td>
+    <td>${cladSel(r.id, 'bottom', r.bottom, CLAD_FOLD, true)}</td>
+    <td>${cladSel(r.id, 'corner', r.corner, CLAD_CORNER, true)}</td>
+    <td>${cladSel(r.id, 'lay', r.lay, CLAD_LAY)}</td>
+    <td>${cladTxt(r.id, 'width', r.width)}</td>
+    <td>${cladTxt(r.id, 'tlength', r.tlength)}</td>
+    <td class="delcell"><button class="del" onclick="delCladRow(${r.id})" title="Remove">×</button></td>
+  </tr>`).join('');
+      t.innerHTML = head + `<tbody>${body}</tbody>`;
+      const c = document.getElementById('cladCount'); if (c) c.textContent = String(cladRows.length).padStart(2, '0');
+    }
+    // Recompute ONE row's derived fields (mirrors recalcClad) and write them
+    // straight into the existing inputs — no full table rebuild, so the field
+    // being typed keeps focus and Width / TLength / Code refresh on every
+    // keystroke instead of only on blur.
+    function liveCladRow(id) {
+      const r = cladRows.find(x => x.id === id); if (!r) return;
+      recalcCladIC(r);                                          // interlock: derive the other of pan/cover
+      if (r.tlAuto !== false) {                                 // auto TLength unless user typed one
+        // TLength mirrors Length (folds are billed as separate accessory lines).
+        const len = cladFoldVal(r.length);
+        r.tlength = len > 0 ? String(len) : '';
+      }
+      if (r.wAuto !== false) {                                  // auto Width from the Factor Table
+        const wv = cladWidth(r);
+        r.width = (wv != null && wv > 0) ? String(Math.round(wv)) : '';
+      }
+      if (r.codeAuto !== false && codeRows.length) {            // auto Client Code from the Code Sheet
+        const cc = cladCode(r);
+        r.code = (cc != null && cc !== '') ? String(cc) : '';
+      }
+      // Push the recomputed values back into the live inputs, skipping whichever
+      // one the user is currently editing so we don't fight their typing.
+      ['width', 'tlength', 'pan', 'cover', 'code'].forEach(k => {
+        const el = document.getElementById('cladf_' + k + '_' + id);
+        if (el && el !== document.activeElement) el.value = r[k] || '';
+      });
+    }
+    function updClad(id, key, val) {
+      const r = cladRows.find(x => x.id === id); if (!r) return;
+      r[key] = val;
+      if (key === 'tlength') r.tlAuto = false;                 // user override stops auto-calc
+      if (key === 'width') r.wAuto = false;
+      if (key === 'code') r.codeAuto = false;                  // manual Client Code stops auto-fill
+      // Keep the chosen Top/Bottom fold NAME — recalcClad rewrites r.top/r.bottom
+      // into numeric allowances, which would otherwise lose it for the accessory
+      // (fold inventory) lookup.
+      if (key === 'top' || key === 'bottom') r[key + 'Sel'] = val;
+      // Type/Top/Bottom/Product change the dropdowns + several derived cells →
+      // full re-render. Everything else (length/cover/pan/express/qty) just
+      // refreshes THIS row's Width/TLength/Code live, in place.
+      if (key === 'top' || key === 'bottom' || key === 'type' || key === 'product') { renderCladTable(); return; }
+      liveCladRow(id);
+    }
+    function addCladRow() {
+      // Start every new row clear — no carried-over product from the last row.
+      cladRows.push(cladRowDefaults(++cladId));
+      renderCladTable();
+    }
+    function delCladRow(id) { cladRows = cladRows.filter(r => r.id !== id); renderCladTable(); }
+    function clearClad() { cladRows = []; renderCladTable(); }
+
+    // Fold / Corner / Type → MYOB inventory code + unit of measure. When a row
+    // selects one of these, an extra accessory line is added to the cart. The
+    // codes come from the admin-managed table (pushed in via postMessage); the
+    // map below is only a fallback so the optimizer still works offline / before
+    // the host app sends the DB rows.
+    //   PIECES → MYOB quantity = pieces × length(m)   (Type / Corner)
+    //   QTY    → MYOB quantity = pieces                (Top / Bottom folds)
+    const CLAD_ACCESSORY_DEFAULT = {
+      'BOTTOM|STOP END': { inv: 'BOTTOMSTOPEND', uom: 'QTY' },
+      'BOTTOM|HOOK FOLD': { inv: 'BHOOKFOLD', uom: 'QTY' },
+      'BOTTOM|SQUASH FOLD': { inv: 'BSQUASH', uom: 'QTY' },
+      'BOTTOM|FOLD BACK': { inv: 'TOPFOLDBACK', uom: 'QTY' }, // per piece, like the other folds
+      'TOP|STOP END': { inv: 'TOPSTOPEND', uom: 'QTY' },
+      'TOP|SQUASH FOLD': { inv: 'TSQUASH', uom: 'QTY' },
+      'TOP|HOOK FOLD': { inv: 'THOOKFOLD', uom: 'QTY' },
+      'TOP|FOLD BACK': { inv: 'TOPFOLDBACK', uom: 'QTY' }, // per piece, like the other folds
+      'CORNER|INTERNAL': { inv: 'INTCORNER', uom: 'PIECES' },
+      'CORNER|EXTERNAL': { inv: 'EXTCORNER', uom: 'PIECES' },
+      'TYPE|DOUBLE FEMALE': { inv: 'D F', uom: 'PIECES' },
+      'TYPE|DOUBLE MALE': { inv: 'D M', uom: 'PIECES' },
+    };
+    // Live map from the backend (admin-managed). Same shape as the default,
+    // keyed 'CATEGORY|OPTION' (upper-cased). Populated by applyCladAccessories.
+    let cladAccessoryMap = {};
+    function applyCladAccessories(rows) {
+      const map = {};
+      (rows || []).forEach(a => {
+        const cat = String(a.category || '').toUpperCase().trim();
+        const opt = String(a.option || '').toUpperCase().trim();
+        const inv = String(a.code || '').trim();
+        if (!cat || !opt || !inv) return;
+        map[cat + '|' + opt] = { inv, uom: String(a.uom || 'QTY').toUpperCase().trim() === 'PIECES' ? 'PIECES' : 'QTY' };
+      });
+      cladAccessoryMap = map;
+      try { localStorage.setItem('cutopt_accessories', JSON.stringify(map)); } catch (e) { }
+    }
+    function cladAccessory(cat, sel) {
+      const k = String(cat).toUpperCase() + '|' + String(sel || '').trim().toUpperCase();
+      // Backend (admin-managed) wins; fall back to the built-in defaults.
+      return cladAccessoryMap[k] || CLAD_ACCESSORY_DEFAULT[k] || null;
+    }
+    // The chosen Top/Bottom fold name (recalcClad rewrites r.top/r.bottom to a
+    // number, so prefer the preserved …Sel; ignore numeric leftovers).
+    function foldSelOf(r, k) {
+      if (r[k + 'Sel'] != null) return r[k + 'Sel'];
+      const v = String(r[k] || '').trim();
+      return /^\d/.test(v) ? '' : v;
+    }
+
+    // Send the Clad Order Form rows to the host app's cart (the optimizer runs
+    // in a same-origin iframe; the parent React page listens for this message).
+    function addCladToCart() {
+      if (!requireCladMatColour()) return;   // Material + Colour are mandatory
+      if (!requireCladRows()) return;        // Product Name + Cover + Length per row
+      recalcClad();
+      const num = v => { const x = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(x) ? 0 : x; };
+      const rows = cladRows
+        .filter(r => String(r.product || '').trim() && (num(r.cover) > 0 || num(r.width) > 0) && (num(r.length) > 0 || num(r.tlength) > 0));
+      const panelLines = [];
+      // Accessory lines are MERGED across every row: the same code (e.g. a
+      // Double Female used on 2 rows) becomes ONE line whose quantity is the
+      // sum. Keyed by code + UOM + material + colour so different finishes stay
+      // separate. PIECES → MYOB qty = Σ(pieces × length m); QTY → Σ(pieces).
+      const accMap = new Map();
+      rows.forEach(r => {
+        const panel = cladPanelFor(r);                 // DB/sheet match → sku + per-LM price
+        const qty = Math.max(1, num(r.qty) || 1);
+        const lenMm = num(r.length) || num(r.tlength);
+        panelLines.push({
+          product: r.product || '',
+          image: cladProductImage(r.product),           // profile image for the cart thumbnail
+          code: cladCode(r) || r.code || '',            // colour-suffixed SKU (…-EH)
+          unitPrice: (panel && panel.price != null) ? panel.price : 0,   // price per linear metre
+          material: cladMaterialVal || '',
+          colour: cladColorVal || '',
+          cover: r.cover || '', pan: r.pan || '', express: r.express || '',
+          width: r.width || '', length: r.length || '', tlength: r.tlength || '',
+          qty,
+          type: r.type || '', top: r.top || '', bottom: r.bottom || '',
+          corner: r.corner || '', lay: r.lay || '',
+        });
+        // Accessory lines from the fold / corner / type selections.
+        [['TOP', foldSelOf(r, 'top')], ['BOTTOM', foldSelOf(r, 'bottom')],
+        ['CORNER', r.corner], ['TYPE', r.type]].forEach(([cat, sel]) => {
+          const a = cladAccessory(cat, sel);
+          if (!a) return;
+          const myobQty = a.uom === 'PIECES' ? +(qty * lenMm / 1000).toFixed(3) : qty;
+          if (!(myobQty > 0)) return;
+          const mat = cladMaterialVal || '', col = cladColorVal || '';
+          const key = [a.inv, a.uom, mat, col].join('|').toUpperCase();
+          const ex = accMap.get(key);
+          if (ex) {
+            ex.qty = +(ex.qty + myobQty).toFixed(3);    // same code → fall onto the quantity
+          } else {
+            accMap.set(key, {
+              isAccessory: true,
+              product: cat + ' ' + sel,
+              code: a.inv,
+              uom: a.uom,
+              unitPrice: 0,
+              material: mat,
+              colour: col,
+              qty: myobQty,
+            });
+          }
+        });
+      });
+      const items = [...panelLines, ...accMap.values()];
+      if (!items.length) { cladMsg('Add at least one row with a Cover/Width and a Length first.', false); return; }
+      try {
+        window.parent.postMessage({ type: 'metfold-cut-add-to-cart', items }, '*');
+        cladMsg(`Sent ${items.length} item(s) to your cart.`, true);
+      } catch (e) {
+        cladMsg('Could not reach the cart — open the Cut Optimizer inside the app.', false);
+      }
+    }
+    function switchView(v) {
+      const views = { opt: 'optView', clad: 'cladView', factor: 'factorView' };
+      if (!views[v]) v = 'opt';
+      for (const k in views) { const el = document.getElementById(views[k]); if (el) el.style.display = (k === v) ? 'block' : 'none'; }
+      const tabs = { opt: 'tab-opt', clad: 'tab-clad', factor: 'tab-factor' };
+      for (const k in tabs) { const t = document.getElementById(tabs[k]); if (t) t.setAttribute('aria-selected', k === v); }
+      if (v === 'clad') renderCladTable();
+      if (v === 'factor') renderFactorTable();
+    }
+    function buildFromClad() {
+      if (!requireCladMatColour()) return;   // Material + Colour are mandatory
+      if (!requireCladRows()) return;        // Product Name + Cover + Length per row
+      const COIL = 1200;
+      const num = v => { const x = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(x) ? 0 : x; };
+      const taperMM = toMM(Math.max(0, +(document.getElementById('taperAllow') || {}).value || 0));
+      recalcClad();                       // convert Stop End → 25/35 first
+      const out = []; let n2 = 0, swapped = 0, skipped = 0;
+      cladRows.forEach((r, i) => {
+        let w = toMM(num(r.width) || num(r.cover));
+        // length = TLength if given, else Length (folds are separate accessory
+        // lines, so their allowance is not added to the cut length).
+        const baseLen = num(r.tlength) || num(r.length);
+        let h = toMM(baseLen);
+        if (!(w > 0 && h > 0)) { skipped++; return; }
+        if (w > COIL) { const t = w; w = h; h = t; swapped++; }
+        const tap = (r.type === 'Tapered');
+        let add = 0;
+        if (tap && taperMM > 0) { w += taperMM; add = taperMM; }
+        out.push({
+          id: ++n2, w, h, qty: Math.max(1, Math.floor(num(r.qty) || 1)),
+          label: (String(r.code).trim() || String(r.product).trim() || ('Row ' + (i + 1))),
+          product: r.product || '',   // drives the profile image on the cut-list PDF
+          color: nextColor(out.length), tapered: tap, taperAdd: add
+        });
+      });
+      if (!out.length) { importMsg('Add at least one row with a Cover & Length (or Width & TLength).', false); switchView('opt'); return; }
+      pid = n2;
+      parts = out;
+      renderParts();
+      suggestStocks();
+      addCladToCart();          // also send the rows to the host app's cart
+      switchView('opt');        // then jump to the optimizer view
+      let msg = `Built ${out.length} piece(s) from the Clad Order Form and sent them to your cart.`;
+      if (swapped) msg += ` ${swapped} wider than ${COIL}mm: width/length swapped.`;
+      if (skipped) msg += ` ${skipped} row(s) skipped (no size).`;
+      importMsg(msg, true);
+    }
+
+    function cladMsg(text, ok) {
+      const el = document.getElementById('cladMsg'); if (!el) return;
+      el.textContent = text;
+      el.className = 'import-msg show ' + (ok ? 'ok' : 'err');
+      clearTimeout(window._cm);
+      window._cm = setTimeout(() => { el.className = 'import-msg'; }, 7000);
+    }
+    function onCladFile(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      const reader = new FileReader();
+      if (name.endsWith('.csv')) {
+        reader.onload = e => { try { cladImportRows(parseCSV(e.target.result)); } catch (err) { cladMsg('Could not read CSV — ' + err.message, false); } };
+        reader.readAsText(file);
+      } else {
+        if (typeof XLSX === 'undefined') { cladMsg('Excel reader unavailable offline. Save as .csv and upload that.', false); ev.target.value = ''; return; }
+        reader.onload = e => {
+          try {
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            cladImportRows(XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false, defval: '' }));
+          } catch (err) { cladMsg('Could not read that file — ' + err.message, false); }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+      ev.target.value = '';
+    }
+    function detectCladCols(cells) {
+      const defs = {
+        product: /^(productname|product|product\s*name)$/,
+        code: /^(client[\s_]?code|clientcode|code|client)$/,
+        pan: /^pan$/, express: /^express$/, cover: /^cover$/,
+        qty: /^(quantity|qty|count)$/,
+        length: /^(length|len)$/,
+        type: /^type$/, top: /^top$/, bottom: /^bottom$/, corner: /^corner$/, lay: /^lay$/,
+        width: /^(width|wide)$/,
+        tlength: /^(tlength|t[\s_.]*length|total[\s_]*length)$/,
+      };
+      const map = {};
+      cells.forEach((raw, i) => {
+        const h = String(raw).toLowerCase().trim();
+        for (const k in defs) { if (map[k] === undefined && defs[k].test(h)) { map[k] = i; break; } }
+      });
+      map.score = ['product', 'cover', 'qty', 'length', 'width', 'tlength', 'code'].filter(k => map[k] !== undefined).length;
+      return map;
+    }
+    function cladImportRows(rows) {
+      rows = (rows || []).filter(r => r && r.some(c => String(c).trim() !== ''));
+      if (!rows.length) { cladMsg('That file looks empty.', false); return; }
+      // find the best header row in the first several rows (skip title rows)
+      let hdr = -1, m = null, bestScore = 0;
+      for (let i = 0; i < Math.min(rows.length, 12); i++) {
+        const cand = detectCladCols(rows[i]);
+        if (cand.score > bestScore) { bestScore = cand.score; hdr = i; m = cand; }
+      }
+      if (!m || bestScore < 2) { cladMsg('Could not find Clad columns (Product, Cover, Length, Qty…). Check the header row.', false); return; }
+      const data = rows.slice(hdr + 1);
+      // any title rows above the header (e.g. "MATT MONUMENT") = the order colour/finish
+      if (hdr > 0) {
+        const title = rows.slice(0, hdr).map(r => r.filter(c => String(c).trim() !== '').join(' ').trim()).filter(Boolean)[0];
+        if (title) { cladColorVal = title; const ci = document.getElementById('cladColor'); if (ci) ci.value = title; }
+      }
+      const get = (r, k) => (m[k] != null && m[k] < r.length) ? String(r[m[k]]).trim() : '';
+      const norm = (v, opts, dflt) => { const s = String(v).trim(); const hit = opts.find(o => o.toLowerCase() === s.toLowerCase()); return hit || (s ? s : dflt); };
+      cladId = 0; cladRows = []; let n = 0;
+      for (const r of data) {
+        const product = get(r, 'product'), cover = get(r, 'cover'), length = get(r, 'length'),
+          width = get(r, 'width'), tlength = get(r, 'tlength'), code = get(r, 'code');
+        // skip rows that have no useful data at all
+        if (!(product || code || cover || length || width || tlength)) continue;
+        cladRows.push({
+          id: ++cladId, product, code, pan: get(r, 'pan'), express: get(r, 'express'),
+          cover, qty: get(r, 'qty') || '1', length,
+          type: norm(get(r, 'type'), CLAD_TYPE, ''),
+          top: norm(get(r, 'top'), CLAD_FOLD, ''),
+          bottom: norm(get(r, 'bottom'), CLAD_FOLD, ''),
+          corner: norm(get(r, 'corner'), CLAD_CORNER, ''),
+          lay: get(r, 'lay'), width, tlength
+        });
+        n++;
+      }
+      recalcClad();
+      renderCladTable();
+      switchView('clad');
+      cladMsg(n ? `Loaded ${n} row(s). Stop-end folds converted to allowances. Review, then Build cut list →.` : 'No data rows found below the header.', n > 0);
+    }
+
+    function loadSample() {
+      pid = 0;
+      if (MODE === 'linear') {
+        document.getElementById('stockLen').value = Math.round(fromMM(6000));
+        parts = [
+          { id: ++pid, len: toMM(2400), qty: 4, label: 'Rail', color: nextColor(0) },
+          { id: ++pid, len: toMM(1800), qty: 6, label: 'Stile', color: nextColor(1) },
+          { id: ++pid, len: toMM(1200), qty: 8, label: 'Cross member', color: nextColor(2) },
+          { id: ++pid, len: toMM(650), qty: 10, label: 'Bracket', color: nextColor(3) },
+        ];
+      } else {
+        // coil sample: width (girth) ≤ 1200, length runs down the coil
+        parts = [
+          { id: ++pid, w: toMM(570), h: toMM(4100), qty: 2, label: 'U3-7', color: nextColor(0), tapered: false, taperAdd: 0 },
+          { id: ++pid, w: toMM(600), h: toMM(5200), qty: 1, label: 'U2-8', color: nextColor(1), tapered: false, taperAdd: 0 },
+          { id: ++pid, w: toMM(560), h: toMM(3800), qty: 3, label: 'U2-13', color: nextColor(2), tapered: false, taperAdd: 0 },
+          { id: ++pid, w: toMM(420), h: toMM(4300), qty: 2, label: 'U1-2', color: nextColor(3), tapered: true, taperAdd: toMM(10) },
+          { id: ++pid, w: toMM(320), h: toMM(2000), qty: 2, label: 'B', color: nextColor(4), tapered: false, taperAdd: 0 },
+        ];
+      }
+      renderParts();
+      if (MODE === 'panel') suggestStocks(); else optimize();
+    }
+
+    /* ---------------- file import (Excel / CSV) ---------------- */
+    function onFile(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      const reader = new FileReader();
+      if (name.endsWith('.csv')) {
+        reader.onload = e => { try { importRows(parseCSV(e.target.result)); } catch (err) { importMsg('Could not read CSV — ' + err.message, false); } };
+        reader.readAsText(file);
+      } else {
+        if (typeof XLSX === 'undefined') {
+          importMsg('Excel reader unavailable offline. Save your file as .csv and import that, or reconnect to the internet.', false);
+          ev.target.value = ''; return;
+        }
+        reader.onload = e => {
+          try {
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            importRows(XLSX.utils.sheet_to_json(ws, { header: 1, blankrows: false, defval: '' }));
+          } catch (err) { importMsg('Could not read that file — ' + err.message, false); }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+      ev.target.value = ''; // allow re-importing the same file
+    }
+
+    function parseCSV(text) {
+      const rows = []; let row = [], cur = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+        else {
+          if (ch === '"') q = true;
+          else if (ch === ',') { row.push(cur); cur = ''; }
+          else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+          else if (ch !== '\r') cur += ch;
+        }
+      }
+      if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+      return rows;
+    }
+
+    function detectColumns(cells) {
+      const idx = { label: -1, length: -1, tlength: -1, width: -1, height: -1, qty: -1, tapered: -1 };
+      cells.forEach((raw, i) => {
+        const h = String(raw).toLowerCase().trim();
+        if (idx.tapered < 0 && /^(is\s*_?tapered|tapered|taper)$/.test(h)) idx.tapered = i;
+        else if (idx.qty < 0 && /^(qty|quantity|count|amount|number|num|pcs|pieces|no\.?)$/.test(h)) idx.qty = i;
+        else if (idx.tlength < 0 && /^(tlength|t[\s_.]*length|total[\s_]*length|blank[\s_]*length|overall[\s_]*length|cut[\s_]*length|cutlength)$/.test(h)) idx.tlength = i;
+        else if (idx.length < 0 && /^(length|len|long|l)$/.test(h)) idx.length = i;
+        else if (idx.width < 0 && /^(width|wide|w|breadth|flat[\s_]*width|blank[\s_]*width)$/.test(h)) idx.width = i;
+        else if (idx.height < 0 && /^(height|high|depth|tall|h|d)$/.test(h)) idx.height = i;
+        else if (idx.label < 0 && /^(label|name|part|piece|description|desc|item|profile|code|client[\s_]?code|ref|mark|tag)$/.test(h)) idx.label = i;
+      });
+      idx.hasHeader = ['label', 'length', 'tlength', 'width', 'height', 'qty', 'tapered'].some(k => idx[k] >= 0);
+      return idx;
+    }
+
+    function importRows(rows) {
+      rows = (rows || []).filter(r => r && r.some(c => String(c).trim() !== ''));
+      if (!rows.length) { importMsg('That file looks empty.', false); return; }
+
+      // find the header row among the first several rows (skip title/blank rows above it)
+      let hdr = -1, m = null;
+      for (let i = 0; i < Math.min(rows.length, 12); i++) {
+        const cand = detectColumns(rows[i]);
+        if (cand.hasHeader) { hdr = i; m = cand; break; }
+      }
+      let data;
+      if (m) { data = rows.slice(hdr + 1); }
+      else {
+        // no recognizable header → assume positional order for the current mode
+        data = rows;
+        m = MODE === 'linear'
+          ? { label: 2, length: 0, qty: 1, width: -1, height: -1, tlength: -1, tapered: -1, hasHeader: false }
+          : { label: 3, width: 0, height: 1, qty: 2, length: -1, tlength: -1, tapered: -1, hasHeader: false };
+      }
+
+      // Decide target mode from the columns the file actually has.
+      // A file with a width column AND a second dimension (height/length/total-length) is 2D → Panel.
+      const hasSecondDim = m.height >= 0 || m.length >= 0 || m.tlength >= 0;
+      let target = MODE;
+      if (m.hasHeader) {
+        if (m.width >= 0 && hasSecondDim) target = 'panel';
+        else if ((m.length >= 0 || m.tlength >= 0) && m.width < 0) target = 'linear';
+      }
+      if (target !== MODE) applyModeUI(target);
+
+      // Length-direction column: prefer a total/blank length, then an explicit height, then length.
+      const lenCol = m.tlength >= 0 ? m.tlength : (m.height >= 0 ? m.height : m.length);
+      const usedTLength = m.tlength >= 0;
+
+      const cell = (r, i) => (i >= 0 && i < r.length) ? r[i] : '';
+      const n = v => { const x = parseFloat(String(v).replace(/[^0-9.\-]/g, '')); return isNaN(x) ? 0 : x; };
+      const q = v => { const x = Math.floor(n(v)); return x > 0 ? x : 1; };
+      const truthy = v => /^(true|1|yes|y|t)$/i.test(String(v).trim());
+
+      const taperMM = toMM(Math.max(0, +(document.getElementById('taperAllow') || {}).value || 0));
+
+      pid = 0;
+      const out = [];
+      let skipped = 0, taperedCount = 0, swapped = 0;
+      const COIL_MM = 1200; // coil width — panels wider than this must run lengthwise
+      for (const r of data) {
+        const label = String(cell(r, m.label)).trim();
+        const isTap = m.tapered >= 0 && truthy(cell(r, m.tapered));
+        if (MODE === 'linear') {
+          const len = n(cell(r, lenCol));
+          if (!(len > 0)) { skipped++; continue; }
+          out.push({ id: ++pid, len: toMM(len), qty: q(cell(r, m.qty)), label: label || ('Part ' + (out.length + 1)), color: nextColor(out.length) });
+        } else {
+          let w = n(cell(r, m.width)), h = n(cell(r, lenCol));
+          if (!(w > 0 && h > 0)) { skipped++; continue; }
+          let wMM = toMM(w), hMM = toMM(h);
+          if (wMM > COIL_MM) { const t = wMM; wMM = hMM; hMM = t; swapped++; }   // wider than coil → run lengthwise
+          let add = 0;
+          if (isTap && taperMM > 0) { wMM += taperMM; add = taperMM; taperedCount++; }
+          out.push({
+            id: ++pid, w: wMM, h: hMM, qty: q(cell(r, m.qty)),
+            label: label || ('Part ' + (out.length + 1)), color: nextColor(out.length),
+            tapered: isTap, taperAdd: add
+          });
+        }
+      }
+
+      if (!out.length) {
+        const need = MODE === 'linear' ? 'Length & Qty' : 'Width, Length & Qty';
+        importMsg(`No valid rows found. Make sure your file has ${need} columns.`, false);
+        return;
+      }
+      parts = out;
+      renderParts();
+      if (MODE === 'panel') suggestStocks(); else optimize();
+      let msg = `Imported ${out.length} piece type(s) into ${MODE === 'panel' ? 'Coil' : 'Linear'} mode.`;
+      if (MODE === 'panel') msg += usedTLength ? ' Width→across coil, total length→run length, stock suggested.' : ' Width→across coil, length→run length, stock suggested.';
+      if (taperedCount) msg += ` ${taperedCount} tapered piece(s): +${fmt(taperMM)} ${uLabel()} on width.`;
+      if (swapped) msg += ` ${swapped} piece(s) wider than ${COIL_MM}mm: width/length swapped to run lengthwise.`;
+      if (skipped) msg += ` ${skipped} row(s) skipped.`;
+      msg += ` Values read as ${uLabel()}.`;
+      importMsg(msg, true);
+    }
+
+    function importMsg(text, ok) {
+      const el = document.getElementById('importMsg');
+      el.textContent = text;
+      el.className = 'import-msg show ' + (ok ? 'ok' : 'err');
+      clearTimeout(window._im);
+      window._im = setTimeout(() => { el.className = 'import-msg'; }, 6000);
+    }
+
+    /* ---------------- boot ---------------- */
+    ['stockLen'].forEach(id => {
+      document.addEventListener('input', e => { if (e.target.id === id) { clearTimeout(window._s); window._s = setTimeout(optimize, 350); } });
+    });
+    refreshHint();
+    renderStockList();
+    loadCladPersisted();
+    cladSeed();
+    fillCladMaterials();
+    factorSeed();
+    document.getElementById('resultArea').addEventListener('pointerdown', onPlanPointerDown);
+    // Start the optimizer empty — no sample stock sheets or pieces. The user
+    // adds their own (or clicks "Load sample" / "Suggest" on demand).
+    renderParts();
+    switchView('clad'); // land on the Clad Order Form (first tab)
+    // Tell the host app we're ready so it can push cladding panels (DB codes/prices) down.
+    try { window.parent.postMessage({ type: 'metfold-cut-ready' }, '*'); } catch (e) { }
+  </script>
+</body>
+
+</html>
